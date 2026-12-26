@@ -1,0 +1,91 @@
+{
+  "antenna": {
+    "length_m": null,
+    "model": null,
+    "orientation": null,
+    "type": null
+  },
+  "audio_file": "tipos_errados.wav",
+  "events": "nenhum",
+  "events_truncated": false,
+  "finalization": {
+    "finalized": true,
+    "reason": "user",
+    "recovered": false
+  },
+  "frontend": {
+    "amplifiers": null,
+    "filters": null
+  },
+  "location": null,
+  "manual": {
+    "antenna": null,
+    "comments": null,
+    "equipment": null,
+    "locality": null,
+    "operator": null,
+    "rating": null,
+    "sinpo": null,
+    "station": null,
+    "tags": []
+  },
+  "metadata_file": "tipos_errados.json",
+  "part": "um",
+  "receiver_hardware": {
+    "architecture": "aarch64",
+    "device_model": "Aparelho Sintetico",
+    "dongle": {
+      "manufacturer": "Exemplo",
+      "product": "SDR de teste",
+      "serial": null,
+      "tuner": "R820T",
+      "usb_id": "0000:0000"
+    }
+  },
+  "recording_id": "cc4d3530-d0f2-4723-a14b-1ea8863af156",
+  "rf": {
+    "band": null,
+    "mode": 3,
+    "tuned_frequency_hz": "99.7"
+  },
+  "schema": "sdrpp-handheld.recording",
+  "schema_version": "1.0",
+  "session_id": "57f01637-8904-49ad-9c56-a1a78773a093",
+  "signal": {
+    "audio_interruptions": 0,
+    "level_last": -41.9,
+    "level_max": -39.5,
+    "level_mean": -42.9,
+    "level_min": -44.9,
+    "level_unit": "dBFS",
+    "noise_floor_mean": -53.7,
+    "samples": 1,
+    "signal_losses": 0,
+    "snr_max": 14.2,
+    "snr_mean": 10.8,
+    "snr_min": 8.5,
+    "snr_unit": "dB"
+  },
+  "size_bytes": 24044,
+  "software": {
+    "application": "SDR++ Handheld",
+    "os_name": "ROCKNIX",
+    "version": "0.9.0-experimental"
+  },
+  "state": "complete",
+  "station": {
+    "callsign": null,
+    "country": null,
+    "language": null,
+    "memory_name": null,
+    "name": null,
+    "notes": null,
+    "rds": null,
+    "service": null,
+    "transmission_type": null
+  },
+  "time": {
+    "duration_s": "longa",
+    "start_utc": "ontem"
+  }
+}

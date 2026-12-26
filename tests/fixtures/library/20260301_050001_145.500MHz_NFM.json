@@ -1,0 +1,123 @@
+{
+  "antenna": {
+    "length_m": null,
+    "model": null,
+    "orientation": null,
+    "type": null
+  },
+  "audio": {
+    "bitrate_kbps": null,
+    "bits_per_sample": 16,
+    "channels": 1,
+    "clipped_samples": 0,
+    "dropped_samples": 0,
+    "duration_s": 1.0,
+    "encoder": "synthetic",
+    "encoder_version": "1",
+    "flac_level": null,
+    "format": "WAV",
+    "input_sample_rate_hz": 44100,
+    "peak_dbfs": -12.2,
+    "preroll_configured_s": 0,
+    "preroll_recorded_s": 0,
+    "rms_dbfs": -15.3,
+    "sample_rate_hz": 44100
+  },
+  "audio_file": "20260301_050001_145.500MHz_NFM.wav",
+  "events": [],
+  "events_truncated": false,
+  "finalization": {
+    "finalized": true,
+    "reason": "user",
+    "recovered": false
+  },
+  "frontend": {
+    "amplifiers": null,
+    "filters": null
+  },
+  "location": null,
+  "manual": {
+    "antenna": null,
+    "comments": null,
+    "equipment": null,
+    "locality": null,
+    "operator": null,
+    "rating": null,
+    "sinpo": null,
+    "station": null,
+    "tags": []
+  },
+  "metadata_file": "20260301_050001_145.500MHz_NFM.json",
+  "part": 2,
+  "receiver_hardware": {
+    "architecture": "aarch64",
+    "device_model": "Aparelho Sintetico",
+    "dongle": {
+      "manufacturer": "Exemplo",
+      "product": "SDR de teste",
+      "serial": null,
+      "tuner": "R820T",
+      "usb_id": "0000:0000"
+    }
+  },
+  "recording_id": "a65db0f6-d9df-404a-b5df-53f458642a10",
+  "rf": {
+    "band": "2m Ham Band",
+    "bias_tee": false,
+    "center_frequency_hz": 145600000,
+    "filter_bandwidth_hz": 9000,
+    "iq_sample_rate_hz": 1024000,
+    "mode": "NFM",
+    "ppm": 0,
+    "rtl_agc": false,
+    "source": "RTL-SDR",
+    "squelch_enabled": false,
+    "squelch_level_db": null,
+    "stereo": false,
+    "tuned_frequency_hz": 145500000,
+    "tuner_agc": true,
+    "tuner_gain_db": null
+  },
+  "schema": "sdrpp-handheld.recording",
+  "schema_version": "1.0",
+  "session_id": "807883a7-9802-4ee2-9431-7f257a6ee4e5",
+  "signal": {
+    "audio_interruptions": 0,
+    "level_last": -41.9,
+    "level_max": -39.5,
+    "level_mean": -42.9,
+    "level_min": -44.9,
+    "level_unit": "dBFS",
+    "noise_floor_mean": -53.7,
+    "samples": 4,
+    "signal_losses": 0,
+    "snr_max": 14.2,
+    "snr_mean": 10.8,
+    "snr_min": 8.5,
+    "snr_unit": "dB"
+  },
+  "size_bytes": 88244,
+  "software": {
+    "application": "SDR++ Handheld",
+    "os_name": "ROCKNIX",
+    "version": "0.9.0-experimental"
+  },
+  "state": "complete",
+  "station": {
+    "callsign": null,
+    "country": null,
+    "language": null,
+    "memory_name": null,
+    "name": null,
+    "notes": null,
+    "rds": null,
+    "service": null,
+    "transmission_type": null
+  },
+  "time": {
+    "duration_s": 1.0,
+    "end_utc": "2026-03-01T08:00:02.000Z",
+    "start_utc": "2026-03-01T08:00:01.000Z",
+    "utc_offset_minutes": -180
+  }
+}

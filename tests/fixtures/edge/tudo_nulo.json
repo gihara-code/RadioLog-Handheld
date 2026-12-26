@@ -1,0 +1,99 @@
+{
+  "antenna": {
+    "length_m": null,
+    "model": null,
+    "orientation": null,
+    "type": null
+  },
+  "audio": {
+    "bitrate_kbps": null,
+    "bits_per_sample": null,
+    "channels": null,
+    "clipped_samples": null,
+    "dropped_samples": null,
+    "duration_s": null,
+    "encoder": null,
+    "encoder_version": null,
+    "flac_level": null,
+    "format": null,
+    "input_sample_rate_hz": null,
+    "peak_dbfs": null,
+    "preroll_configured_s": null,
+    "preroll_recorded_s": null,
+    "rms_dbfs": null,
+    "sample_rate_hz": null
+  },
+  "audio_file": "tudo_nulo.wav",
+  "events": [],
+  "events_truncated": false,
+  "finalization": {
+    "finalized": true,
+    "reason": "user",
+    "recovered": false
+  },
+  "frontend": {
+    "amplifiers": null,
+    "filters": null
+  },
+  "location": null,
+  "manual": null,
+  "metadata_file": "tudo_nulo.json",
+  "part": 1,
+  "receiver_hardware": null,
+  "recording_id": "a0f860a4-672e-472b-b69b-260ab2473fb0",
+  "rf": {
+    "band": null,
+    "bias_tee": null,
+    "center_frequency_hz": null,
+    "filter_bandwidth_hz": null,
+    "iq_sample_rate_hz": null,
+    "mode": null,
+    "ppm": null,
+    "rtl_agc": null,
+    "source": null,
+    "squelch_enabled": null,
+    "squelch_level_db": null,
+    "stereo": null,
+    "tuned_frequency_hz": null,
+    "tuner_agc": null,
+    "tuner_gain_db": null
+  },
+  "schema": "sdrpp-handheld.recording",
+  "schema_version": "1.0",
+  "session_id": "f6f0297c-f31e-4f57-8784-58f02825b494",
+  "signal": {
+    "audio_interruptions": null,
+    "level_last": null,
+    "level_max": null,
+    "level_mean": null,
+    "level_min": null,
+    "level_unit": null,
+    "noise_floor_mean": null,
+    "samples": null,
+    "signal_losses": null,
+    "snr_max": null,
+    "snr_mean": null,
+    "snr_min": null,
+    "snr_unit": null
+  },
+  "size_bytes": null,
+  "software": null,
+  "state": "complete",
+  "station": {
+    "callsign": null,
+    "country": null,
+    "language": null,
+    "memory_name": null,
+    "name": null,
+    "notes": null,
+    "rds": null,
+    "service": null,
+    "transmission_type": null
+  },
+  "time": {
+    "duration_s": null,
+    "end_utc": null,
+    "start_utc": null,
+    "utc_offset_minutes": null
+  }
+}

@@ -1,0 +1,8 @@
+{"audio_file":"audio_ausente.wav","duration_s":0.25,"format":"WAV","frequency_hz":99700000,"metadata_file":"audio_ausente.json","mode":"WFM","part":1,"recording_id":"ab577097-09f6-4ea6-8100-ab4a3facfb5b","schema_version":"1.0","session_id":"0e1f71f3-55b6-4d3b-806a-883433def5f6","size_bytes":24044,"start_utc":"2026-08-08T08:08:08.000Z","state":"complete","station":null}
+isto nao e json
+
+{"recording_id":
+{"audio_file":"fantasma.wav","duration_s":0.25,"format":"WAV","frequency_hz":99700000,"metadata_file":"fantasma.json","mode":"WFM","part":1,"recording_id":"7ec1e449-e1aa-419f-ac34-5f0d8ccd21fb","schema_version":"1.0","session_id":"3df2a295-c7d2-4f0f-b917-2195bbd6f22a","size_bytes":24044,"start_utc":"2026-08-08T08:08:08.000Z","state":"complete","station":null}
+{"audio_file":"audio_ausente.wav","duration_s":0.25,"format":"WAV","frequency_hz":99700000,"metadata_file":"audio_ausente.json","mode":"WFM","part":1,"recording_id":"ab577097-09f6-4ea6-8100-ab4a3facfb5b","schema_version":"1.0","session_id":"0e1f71f3-55b6-4d3b-806a-883433def5f6","size_bytes":24044,"start_utc":"2026-08-08T08:08:08.000Z","state":"complete","station":null}
+[1,2]
+{"audio_file":"tamanho_errado.wav","duration_s":0.25,"format":"WAV","frequency_h

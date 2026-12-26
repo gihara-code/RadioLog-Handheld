@@ -1,0 +1,316 @@
+{
+  "audio/cbr_25s.mp3": {
+    "channels": 1,
+    "frames": 1200000,
+    "note": "CBR com quadro Info; pontos de salto a cada 10 s",
+    "sha256": "7191f2760b448d6c11ac408ff6932dfc0700331df715dc8f080c341c6895d537"
+  },
+  "audio/cbr_stereo.mp3": {
+    "channels": 2,
+    "frames": 144000,
+    "note": "CBR estereo 128 kbps",
+    "sha256": "5129b40536c35a8b9822c025fe7e36ab709042044669db3bfdf04863e848dd66"
+  },
+  "audio/flac_com_nome.wav": {
+    "format": "flac",
+    "note": "conteudo FLAC com extensao .wav: decide pelo conteudo",
+    "sha256": "0f29c6ee5c8792579f30bb1ebd71b3e29dc07f5587660e939ff164c354b99ab2"
+  },
+  "audio/flac_cortado.flac": {
+    "approx_seconds": 2.0,
+    "note": "interrompido no meio de um quadro",
+    "sha256": "4aefcee3b8241aa3b52fb69b6f3980164169c6bce2501ee4a1c20cf7e8b55d7a",
+    "total_frames": 0
+  },
+  "audio/flac_sem_total.flac": {
+    "note": "interrompido: total de amostras zero",
+    "sha256": "cab832c9da4e94c0f61ff0e999df944f5b7283292737748838063abfb7410f6f",
+    "total_frames": 0
+  },
+  "audio/mono.flac": {
+    "channels": 1,
+    "frames": 576000,
+    "note": "FLAC mono de 12 s",
+    "sha256": "3859802052fa04f874ecace102a822f34481deedf20a9de292b06a751ea20d3a"
+  },
+  "audio/mono.wav": {
+    "channels": 1,
+    "frames": 144000,
+    "note": "WAV mono",
+    "rate": 48000,
+    "sha256": "cb6853d5d17f9d4b8b05b5f81eb87990e39b01c8b1a4ad2670731a57d987c6cb"
+  },
+  "audio/mp3_cortado.mp3": {
+    "approx_seconds": 12.5,
+    "note": "cortado no meio de um quadro",
+    "sha256": "721d390b95c802c37548c2febd723f0c898b9a0cae9eaea950f43e787f058898"
+  },
+  "audio/nao_e_audio.wav": {
+    "note": "sem formato reconhecido",
+    "opens": false,
+    "sha256": "400cd598a22e83f6f2a7c106d032cfa459fc1b65981af19dc28c73d2ce5e0012"
+  },
+  "audio/stereo.flac": {
+    "channels": 2,
+    "frames": 144000,
+    "note": "FLAC sem SEEKTABLE",
+    "rate": 48000,
+    "sha256": "0f29c6ee5c8792579f30bb1ebd71b3e29dc07f5587660e939ff164c354b99ab2"
+  },
+  "audio/stereo.wav": {
+    "channels": 2,
+    "frames": 144000,
+    "note": "WAV estereo",
+    "rate": 48000,
+    "sha256": "5eb8cc40136e8c5623240564008c38c4415ed545fdcbfe045f743cb3c2503bce"
+  },
+  "audio/tres_canais.wav": {
+    "note": "mais de 2 canais: abrir falha",
+    "opens": false,
+    "sha256": "641f99987f0ecf29f2a7ec810c5bebde69d4b973d1078f9627023053865cd8d0"
+  },
+  "audio/vazio.mp3": {
+    "note": "0 bytes",
+    "opens": false,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "audio/vbr_25s.mp3": {
+    "frames": 1200000,
+    "note": "VBR: salto por varredura",
+    "sha256": "9f71def5e3f37c3e0157bec21ef1fd825e76e1f59137ff8c929a4bfda11223e6"
+  },
+  "audio/wav_44k1.wav": {
+    "channels": 1,
+    "frames": 44100,
+    "note": "WAV 44,1 kHz",
+    "rate": 44100,
+    "sha256": "35430aff55a5b107aa91e01d3518d337cbb60a167694aa0fe5d7e8c700f84d9d"
+  },
+  "audio/wav_cabecalho_mente.wav": {
+    "frames": 48000,
+    "note": "cabecalho declara mais dados do que existem",
+    "sha256": "8b8d9f617c0aa11d43cebeb0cd7ef991c9c9c71bebd08df0cecbc8e0977c0667"
+  },
+  "audio/wav_cabecalho_zero.wav": {
+    "frames": 48000,
+    "note": "gravacao interrompida antes de corrigir o cabecalho (tamanhos zero)",
+    "sha256": "b23f0b15be4e5b996bc165bf6e11015faaebd261479c4987258a45d0d9e6fdd9"
+  },
+  "audio/wav_cortado.wav": {
+    "frames": 48000,
+    "note": "cortado no meio de uma amostra",
+    "sha256": "473cacded47729dbaa415b62354ff72fcec83fc9170372d1a4557a2d734fd8ae"
+  },
+  "edge/audio_ausente.json": {
+    "expect": "WarnAudioMissing",
+    "note": "audio nao existe",
+    "sha256": "9e1380b5afd654ac08bacbd5f8b9d15c181e2c33f92a4582942912f44dc7b15d"
+  },
+  "edge/corrompido.json": {
+    "expect": "Corrupt",
+    "note": "JSON cortado no meio",
+    "sha256": "bd140203d57b3159aad310dc8bddf3595bfce0c867a6db1e7441cfcc8e3d8d67"
+  },
+  "edge/corrompido.wav": {
+    "note": "audio de um JSON corrompido",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/duplicado_a.json": {
+    "expect": "WarnDuplicateId",
+    "note": "recording_id repetido",
+    "sha256": "c76ea1affe782adbe9b0fd9bfbc8d4d1f2cac8879a9097f375158e3341f5173f"
+  },
+  "edge/duplicado_a.wav": {
+    "note": "audio de duplicado_a",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/duplicado_b.json": {
+    "expect": "WarnDuplicateId",
+    "note": "recording_id repetido",
+    "sha256": "9dd2e55a7611de771aac0be992d2f5da42083bf9f7a2604b4f106022f6d62bab"
+  },
+  "edge/duplicado_b.wav": {
+    "note": "audio de duplicado_b",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/eventos_ruins.json": {
+    "expect": "Ok",
+    "note": "eventos incompletos, fora da duracao e truncados",
+    "sha256": "f3c84d361167d04d49856835bc91f0f31b011a56c6d603bf9b95289f4029d429"
+  },
+  "edge/eventos_ruins.wav": {
+    "note": "audio de eventos_ruins",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/lixo.json": {
+    "expect": "Corrupt",
+    "note": "bytes invalidos",
+    "sha256": "3067591dfe4b43dfe622f9b21510cf741767703674d5ac9dcb537260d83e7f87"
+  },
+  "edge/movido.json": {
+    "expect": "WarnAudioNameGuessed",
+    "note": "audio_file aponta nome antigo; audio tem o nome do JSON",
+    "sha256": "dbc4e0a0c8f2c5f9d0b95813410941cb3042f5009e4a8f738a77ccb5787a38fd"
+  },
+  "edge/movido.wav": {
+    "note": "audio de movido",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/nome_inseguro.json": {
+    "expect": "WarnUnsafeName",
+    "note": "audio_file com separador de caminho",
+    "sha256": "b7ffc7f97255731d66689e5ef99c1e86a5a8b36a5fa84e25d4d2a2b165d5df6d"
+  },
+  "edge/recordings.jsonl": {
+    "expect": "linhas alheias preservadas byte a byte",
+    "note": "linhas invalidas, vazia, repetida, sem JSON correspondente e final cortado sem LF",
+    "sha256": "90ecae21ce350275604040e18654b7aa897dcd18ae3ed41535cc627700a1bf61"
+  },
+  "edge/sem_id.json": {
+    "expect": "Corrupt",
+    "note": "sem recording_id",
+    "sha256": "61752278f69ae5b3b89c08ea9b22bdce493fabcaac9a3b823b00a9f10506f24d"
+  },
+  "edge/sem_id.wav": {
+    "note": "audio de sem_id",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/station.json": {
+    "expect": "NotARecording",
+    "note": "JSON valido que nao e gravacao",
+    "sha256": "3b7146f253e739b0af3794dbbae27714110c94910c44d94eeb857e91a5d60ef5"
+  },
+  "edge/tamanho_errado.json": {
+    "expect": "WarnSizeMismatch",
+    "note": "size_bytes diferente do arquivo",
+    "sha256": "40b6d993d215797b287967ea5389e46aa88964121a459c4146e14ea1cba32274"
+  },
+  "edge/tamanho_errado.wav": {
+    "note": "audio de tamanho_errado",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/tipos_errados.json": {
+    "expect": "WarnMissingFields",
+    "note": "tipos errados e campos obrigatorios ausentes",
+    "sha256": "85c9778fa7703a9dd40a0b4b0b0052656dbac3a9ea708d81212ca3b4bd973ac9"
+  },
+  "edge/tipos_errados.wav": {
+    "note": "audio de tipos_errados",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/tudo_nulo.json": {
+    "expect": "Ok, sem inventar valores",
+    "note": "todos os valores opcionais nulos",
+    "sha256": "2e293620b3e5c9421c098cf9342407f1177311e22123cd71afbcd2fe33edd648"
+  },
+  "edge/tudo_nulo.wav": {
+    "note": "audio de tudo_nulo",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "edge/vazio.json": {
+    "expect": "Corrupt",
+    "note": "JSON de 0 bytes",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "edge/versao2.json": {
+    "expect": "UnsupportedVersion",
+    "note": "major nao suportado",
+    "sha256": "43dbc9960179cfc9639fddf9ca26d6c1fe8906f7af5bceb4660ee2747a4e262e"
+  },
+  "edge/versao2.wav": {
+    "note": "audio de versao2",
+    "sha256": "cc284da8270298d216f89205cb2cddeca820b842a53a19837e04d9529ae2f243"
+  },
+  "library/20260110_090000_99.700MHz_WFM_SINTETICA.json": {
+    "note": "completa, estereo, RDS, memoria e eventos",
+    "sha256": "734827c96f23c9312cd9300d6ada974590390fc112d24570c44ead367b1b7036"
+  },
+  "library/20260110_090000_99.700MHz_WFM_SINTETICA.wav": {
+    "note": "audio de 20260110_090000_99.700MHz_WFM_SINTETICA",
+    "sha256": "5eb8cc40136e8c5623240564008c38c4415ed545fdcbfe045f743cb3c2503bce"
+  },
+  "library/20260203_191500_7.355MHz_AM_p1.json": {
+    "note": "sessao MP3 de 3 partes, parte 1",
+    "sha256": "d8240afceb54e64c6980a71ba789c749183a65d96eb90a2c0a8cc85558184db0"
+  },
+  "library/20260203_191500_7.355MHz_AM_p1.mp3": {
+    "note": "audio de 20260203_191500_7.355MHz_AM_p1",
+    "sha256": "35283ea513ca8e35cf76523d0b7110d9edd6a14f3e6bd137c0c7ef32a4936a65"
+  },
+  "library/20260203_191500_7.355MHz_AM_p2.json": {
+    "note": "sessao MP3 de 3 partes, parte 2",
+    "sha256": "4c868cb5bdc0b070809d3614ed2e9aed567ffb10ec6fa745954b996e134f687f"
+  },
+  "library/20260203_191500_7.355MHz_AM_p2.mp3": {
+    "note": "audio de 20260203_191500_7.355MHz_AM_p2",
+    "sha256": "35283ea513ca8e35cf76523d0b7110d9edd6a14f3e6bd137c0c7ef32a4936a65"
+  },
+  "library/20260203_191500_7.355MHz_AM_p3.json": {
+    "note": "sessao MP3 de 3 partes, parte 3",
+    "sha256": "d25897fbe2afce0db67f6ba7abb78aa057ce87ceeb5b4ba5312d8004c269f1c5"
+  },
+  "library/20260203_191500_7.355MHz_AM_p3.mp3": {
+    "note": "audio de 20260203_191500_7.355MHz_AM_p3",
+    "sha256": "35283ea513ca8e35cf76523d0b7110d9edd6a14f3e6bd137c0c7ef32a4936a65"
+  },
+  "library/20260301_050000_145.500MHz_NFM.json": {
+    "note": "sessao com troca de taxa, 48 kHz",
+    "sha256": "b99f20d8e655466432b7e2803c10c07d6b678c4cffd31142e9628193e99d0916"
+  },
+  "library/20260301_050000_145.500MHz_NFM.wav": {
+    "note": "audio de 20260301_050000_145.500MHz_NFM",
+    "sha256": "4e22cbd0dee76303e03ca278fb71083d021339359d9d3fb4f813cea70207c61d"
+  },
+  "library/20260301_050001_145.500MHz_NFM.json": {
+    "note": "sessao com troca de taxa, 44,1 kHz",
+    "sha256": "556e345b723ed7ce0c402fbd000d353f66730004ad177e7278f8181afbe7b6ed"
+  },
+  "library/20260301_050001_145.500MHz_NFM.wav": {
+    "note": "audio de 20260301_050001_145.500MHz_NFM",
+    "sha256": "35430aff55a5b107aa91e01d3518d337cbb60a167694aa0fe5d7e8c700f84d9d"
+  },
+  "library/20260404_100000_101.100MHz_WFM_p1.flac": {
+    "note": "audio de 20260404_100000_101.100MHz_WFM_p1",
+    "sha256": "4eb8fcc81f750dad8d5295d9b6865324f3abfd65494c3d0feb668e4ac3926eda"
+  },
+  "library/20260404_100000_101.100MHz_WFM_p1.json": {
+    "note": "sessao FLAC sem a parte 2; texto com acento, virgula, aspas e quebra de linha",
+    "sha256": "ea53d20611b36337575b482b612f5c1307dc180d71462d104b710830af8a6e38"
+  },
+  "library/20260404_100000_101.100MHz_WFM_p3.flac": {
+    "note": "audio de 20260404_100000_101.100MHz_WFM_p3",
+    "sha256": "4eb8fcc81f750dad8d5295d9b6865324f3abfd65494c3d0feb668e4ac3926eda"
+  },
+  "library/20260404_100000_101.100MHz_WFM_p3.json": {
+    "note": "sessao FLAC sem a parte 2; texto com acento, virgula, aspas e quebra de linha",
+    "sha256": "1783b74791ac0c972b39d45e8e1b9ae11465c55ca3b7deb21cec3a6a9e422cf3"
+  },
+  "library/20260505_000000_810kHz_AM.json": {
+    "note": "incompleta (interrupted), fora de faixa, frequencia em kHz",
+    "sha256": "6a75c20189e7bf0597463e43bda0417ff656f6be915472b12151dee80f1ce2cd"
+  },
+  "library/20260505_000000_810kHz_AM.wav": {
+    "note": "audio de 20260505_000000_810kHz_AM",
+    "sha256": "4e22cbd0dee76303e03ca278fb71083d021339359d9d3fb4f813cea70207c61d"
+  },
+  "library/20260606_120000_14.200MHz_USB.json": {
+    "note": "ativa (state recording, size_bytes e end_utc nulos)",
+    "sha256": "cd4ff3cf216a865d2e6c24b53959778e8f9703c0cd16ed0d3f34a164e3978f62"
+  },
+  "library/20260606_120000_14.200MHz_USB.wav": {
+    "note": "audio de 20260606_120000_14.200MHz_USB",
+    "sha256": "4e22cbd0dee76303e03ca278fb71083d021339359d9d3fb4f813cea70207c61d"
+  },
+  "library/20260707_070707_88.100MHz_WFM.json": {
+    "note": "schema 1.3, campos desconhecidos, secoes opcionais ausentes",
+    "sha256": "b1b3881cf23fadcb8891d6dfb29e7c3a35f3bd3be9a019bbad9f7fbe2bec2d65"
+  },
+  "library/20260707_070707_88.100MHz_WFM.wav": {
+    "note": "audio de 20260707_070707_88.100MHz_WFM",
+    "sha256": "e3fd0afb5a5938769db828242dd9333297c284efee9c09c6a5e9fb59cebb9aee"
+  },
+  "library/recordings.jsonl": {
+    "note": "indice coerente (uma linha por gravacao terminada)",
+    "sha256": "c8e435b795e93d0d08dc21f2238e0cfbe3eca95020169c10fa2d4da43391e8b1"
+  }
+}

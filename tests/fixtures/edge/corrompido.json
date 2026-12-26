@@ -1,0 +1,12 @@
+{
+  "antenna": {
+    "length_m": null,
+    "model": null,
+    "orientation": null,
+    "type": null
+  },
+  "audio": {
+    "bitrate_kbps": null,
+    "bits_per_sample": 16,
+    "channels": 1,
+    "clipp

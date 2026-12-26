@@ -48,7 +48,9 @@ radiolog_library(radiolog_core src/core/*.cpp)
 # stdc++fs: o std::filesystem da libstdc++ 8 (sysroot) fica fora da libstdc++.
 radiolog_link(radiolog_core radiolog_vendor Threads::Threads $<$<BOOL:${CMAKE_CROSSCOMPILING}>:stdc++fs>)
 radiolog_library(radiolog_audio src/audio/*.cpp third_party/sonic/sonic.c)
-radiolog_link(radiolog_audio radiolog_core)
+radiolog_link(radiolog_audio radiolog_core m)
+# Codigo de terceiros: sem avisos.
+set_source_files_properties(third_party/sonic/sonic.c PROPERTIES COMPILE_OPTIONS -w)
 radiolog_library(radiolog_input src/platform/input*.cpp)
 radiolog_link(radiolog_input radiolog_core)
 
@@ -86,6 +88,10 @@ if(RADIOLOG_BUILD_APP)
 
   file(GLOB app_sources CONFIGURE_DEPENDS src/main.cpp src/platform/*.cpp src/ui/*.cpp src/ui/screens/*.cpp)
   list(FILTER app_sources EXCLUDE REGEX "/platform/input[^/]*\\.cpp$")
+  # Sem src/main.cpp (antes do WP5) o app e o esqueleto de janela do WP0.
+  if(NOT EXISTS ${CMAKE_SOURCE_DIR}/src/main.cpp)
+    list(APPEND app_sources cmake/smoke_main.cpp)
+  endif()
   add_executable(radiolog ${app_sources})
   target_compile_options(radiolog PRIVATE -Wall -Wextra)
   target_link_libraries(radiolog PRIVATE radiolog_audio radiolog_input radiolog_imgui)
@@ -97,6 +103,10 @@ endif()
 # --- Testes: um executavel por tests/test_*.cpp ---
 if(RADIOLOG_BUILD_TESTS)
   enable_testing()
+  find_program(PYTHON3 python3)
+  if(PYTHON3)
+    add_test(NAME fixtures_integrity COMMAND ${PYTHON3} -B ${CMAKE_SOURCE_DIR}/tools/make-fixtures.py --check)
+  endif()
   file(GLOB test_sources CONFIGURE_DEPENDS tests/test_*.cpp)
   foreach(source ${test_sources})
     get_filename_component(name ${source} NAME_WE)
