@@ -59,8 +59,9 @@ const std::vector<DeviceProfile>& deviceProfiles();
 std::string detectProfile(const std::string& deviceTree);
 const DeviceProfile& effectiveProfile(const ControlConfig& config, const std::string& detected);
 
-// Quem estava no botao recebe o antigo: nenhuma acao fica sem botao. Falha
-// para direcional e acoes fixas.
+// button e o botao apertado no aparelho (mesmo espaco de buttonFor, antes das
+// trocas). Quem estava no botao recebe o antigo: nenhuma acao fica sem botao.
+// Falha para direcional e acoes fixas.
 Status bindAction(ControlConfig& config, Action action, Button button);
 Button buttonFor(const ControlConfig& config, Action action); // com trocas, para a ajuda
 const char* buttonLabel(Button button);
@@ -95,8 +96,12 @@ public:
 private:
     ControlConfig config;
     ButtonSet previous, blocked;
+    ButtonSet live, modifiedPress;  // apertos que geraram Press / feitos com Alternate
     std::array<uint64_t, BUTTON_COUNT> pressedAt{}, nextRepeat{};
+    std::array<Action, BUTTON_COUNT> pressedAction{};
     bool modifierUsed = false;
+    bool combo = false, comboFired = false; // L1 + R1
+    uint64_t comboStart = 0, comboTick = 0;
 };
 
 }

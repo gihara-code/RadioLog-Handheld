@@ -58,6 +58,7 @@ struct RecordingSummary {
     Opt<std::string> memoryName;    // station.memory_name
 
     uint32_t warnings = WarnNone;
+    Opt<uint64_t> declaredBytes;    // size_bytes do JSON
 };
 
 struct RecordingEvent {
