@@ -1,0 +1,6 @@
+/build*/
+/dist/
+/out/
+*.local
+*.local.json
+__pycache__/
