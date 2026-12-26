@@ -136,3 +136,9 @@ A API disponível em compilação é a do SDL 2.0.9: não usar funções mais no
 - Decodificadores embutidos (por exemplo dr_wav, dr_mp3, dr_flac), pois não há libFLAC.
 - Usar SDL2 do sistema e não fixar o driver de vídeo ou áudio no código; respeitar o ambiente do Port.
 - Fontes: empacotar a fonte do app em vez de depender das do sistema.
+
+## Pacote e scripts (WP8)
+
+Validado no RG35XX H em 2026-12-26, só com prefixo temporário em `/tmp` e o esqueleto de janela do WP0 no lugar do app: instalar, atualizar, recusar pacote corrompido, recusar instalar com o app aberto, instância única, encerramento por TERM no launcher, desinstalar, `--purge` (inclusive a recusa com exclusão pendente), `deploy.sh` e `collect.sh`.
+
+Falta validar: início pelo menu Ports, launcher com vídeo Wayland na tela, `--measure` com o app real e `ui-shots.sh`.
