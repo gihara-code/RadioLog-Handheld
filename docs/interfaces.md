@@ -84,3 +84,28 @@ cmake -S . -B build-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-rocknix
 ```
 
 Opções: `RADIOLOG_BUILD_APP`, `RADIOLOG_BUILD_TESTS`, `RADIOLOG_SANITIZE`, `RADIOLOG_SYSROOT`.
+
+## Telas
+
+Registro: cada tela define a sua fábrica de `ui/screen.h` (`createLibraryScreen`, ...) em `src/ui/screens/*.cpp`. Não há lista para editar: `ui/stubs.cpp` tem versões fracas que somem quando a fábrica real é linkada. O WP7 também define `createKeyboard` (`ui/kit.h`) em `ui/keyboard.cpp`.
+
+Componentes: `ui/widgets.h` (texto, linha focada, chips, `menuRow`, `panel`, frequência, estrelas, progresso, rolagem, vazio/erro, `ListState`) e `ui/kit.h` (recortes de `Rect`, folha, modal, botão, ícones, parágrafo, serviços). Medidas vêm de `kit::metrics()`; nada de widget do ImGui.
+
+O que o shell faz, e a tela não repete:
+
+- Barra superior, rodapé (a partir de `hints()`), toasts, menu, exclusão, aviso de L1 + R1, dicas do SELECT segurado.
+- `SELECT` + A, esquerda/direita e X; `SELECT` + START (sair). `SELECT` + cima/baixo chega à tela.
+- Se `handle` devolver `false`: B fecha o overlay ou volta, START abre o menu (`menuTarget()`), SELECT sozinho troca Gravações/Sessões.
+- Grava anotações após cada `put()`/`setFavorite` (a falha fica em `kit::annotationError()`), varre a pasta, refaz a consulta e aplica ajustes em `saveSettings()` (inclusive troca de pasta).
+
+Regras para a tela:
+
+- Herde de `ShellScreen` para informar título, item focado ou bloquear os atalhos globais.
+- `enter(route)` é chamado de novo ao voltar: restaure o foco por `metadataFile`. O Player recebe `{Player, metadataFile, sessionId}`, carrega só se não for o que já toca e, com `metadataFile` vazio, mostra o atual.
+- Disco só em fila: `kit::postUrgent` passa à frente da varredura. O `done` pode rodar depois de um overlay fechar: não capture `this` de um overlay sem um `shared_ptr` de controle.
+- Resultado vindo de outra thread (publicação da onda): `app.platform.wake()`. Animação: `redrawAfterMs()`.
+- Forma de onda: poste em `waveformJobs` com a chave `WAVE_JOB`.
+- Overlay recebe a área entre as barras e desenha o próprio fundo com `kit::sheet` ou `kit::modal`. `draw` roda sobre o `ImDrawList` de fundo; a tela é recortada na área, o overlay não.
+- Filtros: no Wide/FullHD o shell já entrega o retângulo lateral com a lista atrás; a tela só desenha o conteúdo.
+- Rodapé: `Action::Left` desenha esquerda/direita, `Up` cima/baixo, `Right` só a direita, `Previous` L1 L2, `SectionPrevious` R1 R2.
+- `widgets::chip` já desenha o ponto de GRAVANDO e o `!` de aviso: passe só o texto. `stars` sem valor não desenha nada.
