@@ -163,3 +163,21 @@ Os botões foram injetados escrevendo `input_event` em `/dev/input/event3`; os a
 | R36S, X55, Air X | **não testado** |
 
 Atalhos do sistema (`/usr/bin/input_sense`): `L1` é o modificador; `L1`+`X`/`Y`/`A` abrem ferramentas e `L1`+`SELECT`+`START` força o encerramento.
+
+## Depois da revisão 01 (2026-12-26, RG35XX H)
+
+App reinstalado com `tools/deploy.sh`. Só dados sintéticos em pasta própria (`RADIOLOG_RECORDINGS_DIR`, `_DATA_DIR`, `_CACHE_DIR`), apagada no fim; botões por `RADIOLOG_SCRIPT`.
+
+| Item | Resultado |
+|---|---|
+| `test_deletion`, `test_delete_flow`, `test_csv_export` no aparelho (aarch64) | passaram (`test_session` também, menos o caso que lê as fixtures, não copiadas) |
+| `tests/package_scripts.sh` no aparelho (BusyBox) | passou |
+| Exclusão anotada pelo diálogo (segurar `X`), contagem em Armazenamento, CSV "Todas" com a excluída | passou |
+| Detalhes com `capture_gain_db` e `manual.sinpo` em lista; "Reconstruir índice" | passou |
+| Exclusão interrompida: desfeita com o app em outra pasta; confirmada esperou a pasta vazia e concluiu na volta; aviso com o caminho | passou |
+| Pasta criada depois de o app abrir; áudio chegando depois do JSON | a lista se atualizou sozinha |
+| Gravações reais (nome, tamanho, mtime, sha256 de 61 arquivos) antes e depois | inalteradas |
+
+FAT foi testado só no PC (`sudo tests/fat_check.sh`, FAT16 em loop no WSL); exFAT e cartão FAT em aparelho, não.
+
+Continuam **não testados**, e portanto apenas previstos: suspensão e retomada (sem `wakealarm`/`rtcwake`, o retorno não era garantido; precisa de alguém com o aparelho na mão: tocar, apertar power, retomar, conferir som e posição, repetir pausado), R36S, X55, Air X e os tamanhos Wide e Full HD em aparelho.

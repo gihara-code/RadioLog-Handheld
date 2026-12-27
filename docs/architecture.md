@@ -17,7 +17,7 @@ Números marcados **(estimativa)** não foram medidos. Só `docs/device-testing.
 | Anotações, ajustes, cache do catálogo | arquivos JSON/JSONL próprios, sem banco | |
 | Capturas | stb_image_write | domínio público ou MIT |
 | Testes | doctest 2.5.3 | MIT |
-| Fonte | Roboto Medium | Apache-2.0 ou OFL 1.1, conforme o arquivo |
+| Fonte | Roboto Medium | Apache-2.0 |
 
 Versões e commits exatos: `third_party/VERSIONS.md`.
 
@@ -53,7 +53,7 @@ Fluxo: pasta -> `Catalog::scan` -> `CatalogSnapshot` imutável -> `runQuery` (co
 
 - Saída fixa em 48000 Hz, estéreo, int16 (`SDL_OpenAudioDevice`, período de cerca de 20 ms). Arquivos em outra taxa passam por `SDL_AudioStream`, dentro da implementação do sink ou de um conversor em `src/audio`; o SDR++ grava quase sempre em 48 kHz. O driver vem do ambiente do Port (`SDL_AUDIODRIVER`), nunca do código. Volume: do sistema.
 - **WAV:** salto direto. O tamanho dos dados é limitado ao arquivo, porque um cabeçalho interrompido pode mentir.
-- **MP3:** o SDR++ grava CBR (LAME, quadro Info no início). Os pontos de salto (um a cada 10 s) são calculados em O(1) a partir do cabeçalho e conferidos em três posições do arquivo. Se não conferirem, trata como VBR: varre os cabeçalhos em segundo plano e, até terminar, salta pelo que já foi varrido.
+- **MP3:** o SDR++ grava CBR (LAME, quadro Info no início). Os pontos de salto (um a cada 10 s) são calculados em O(1) a partir do cabeçalho e conferidos em três posições do arquivo. Se não conferirem, trata como VBR e varre os cabeçalhos na própria thread de decodificação, sob demanda: na abertura (para saber a duração) e nos saltos. Arquivos do SDR++ não caem nesse caso; o tempo medido está em `benchmarks.md`.
 - **FLAC:** o SDR++ não grava SEEKTABLE; dr_flac salta por busca binária nos quadros. FLAC interrompido não tem total: `totalFrames = 0`, e a duração do JSON é só exibição.
 - Partes de sessão: o próximo arquivo é aberto antes do fim do atual; taxa ou canais diferentes não criam lacuna, pois a saída é fixa.
 - Velocidade diferente de 1,0 passa pelo Sonic; em 1,0 o caminho é direto.
@@ -62,11 +62,11 @@ Fluxo: pasta -> `Catalog::scan` -> `CatalogSnapshot` imutável -> `runQuery` (co
 ## 5. Indexação
 
 1. `Catalog::open` publica na hora o cache `<cache>/catalog-<hash da pasta>.jsonl` (1ª linha: versão do formato).
-2. `scan`: `readdir` + `stat` de cada `.json` e do áudio. Só relê o JSON cujo tamanho, mtime ou inode mudou. A escrita atômica do SDR++ troca o inode, então toda atualização é percebida.
+2. `scan`: `readdir` + `stat` de cada `.json` e do áudio. Só relê o JSON cujo tamanho, mtime ou inode mudou. A escrita atômica do SDR++ troca o inode, então toda atualização é percebida. Em FAT, exFAT e FUSE o inode de um arquivo parado pode mudar: ali valem tamanho e mtime, e a gravação ativa é sempre relida.
 3. Publica parciais a cada 250 ms na primeira varredura; depois, só o resultado final.
 4. Grava o cache (atômico) se algo mudou.
 
-Gatilhos: abertura, volta para a Biblioteca, retomada, pedido do usuário e `inotify` (no máximo uma vez a cada 2 s). Não há polling. Uma gravação ativa muda o JSON a cada 10 s e custa um JSON relido. `recordings.jsonl` não é usado para montar o catálogo: não tem banda nem motivo, não lista gravações ativas e pode estar atrasado.
+Gatilhos: abertura, volta para a Biblioteca, retomada, pedido do usuário e `inotify` sobre `.json` e áudio (no máximo uma vez a cada 2 s). A pasta que ainda não existe, sumiu ou foi trocada (cartão) é observada de novo, por um `stat` a cada volta do laço; não há outro polling. Uma gravação ativa muda o JSON a cada 10 s e custa um JSON relido. `recordings.jsonl` não é usado para montar o catálogo: não tem banda nem motivo, não lista gravações ativas e pode estar atrasado.
 
 Ordenar e filtrar 5000 itens roda na thread principal só quando algo muda: menos de 20 ms no A35 **(estimativa)**.
 
@@ -94,7 +94,7 @@ O driver de vídeo vem do ambiente (Wayland no ROCKNIX). A janela pode nascer 1x
 
 | O quê | Onde | Variável |
 |---|---|---|
-| Programa | `/storage/roms/ports/radiolog/` e `/storage/roms/ports/RadioLog Handheld.sh` | |
+| Programa | `/storage/roms/ports/radiolog/` e `/storage/roms/ports/RadioLog.sh` | |
 | Dados | `/storage/.config/radiolog/` (`annotations.jsonl`, `settings.json`, `delete-journal.json`) | `RADIOLOG_DATA_DIR` |
 | Cache | `/storage/.cache/radiolog/` (pode ser apagado) | `RADIOLOG_CACHE_DIR` |
 | Gravações | `/storage/roms/sdrpp-recordings` | `RADIOLOG_RECORDINGS_DIR` |
@@ -137,7 +137,18 @@ Fora do ROCKNIX (sem `/storage`): `$XDG_CONFIG_HOME` e `$XDG_CACHE_HOME`. Atuali
 - **UI:** `RADIOLOG_SCRIPT` aperta botões e salva PNG com o driver `offscreen` nos três tamanhos.
 - **Aparelho:** só cópias de teste em pasta própria; as gravações reais só podem ser lidas.
 
-## 13. Pacotes de trabalho
+## 13. Pontos de extensão
+
+Nada disto está implementado; são os lugares previstos para crescer sem mudar o formato atual.
+
+| Extensão | Onde entra |
+|---|---|
+| Lista de emissoras (EiBi e afins) | Nova origem em `effectiveStation` (`core/query.h`), abaixo de anotação, memória e RDS, com a origem visível; nunca grava no JSON |
+| QSL, relatórios de escuta | Campos novos em `annotations.jsonl` (campos desconhecidos já são preservados) e colunas no fim do CSV |
+| Indicativo, país, idioma do SDR++ | Já lidos e exportados; hoje o SDR++ grava `null` |
+| Outros formatos de áudio | `audio/decoder.h` e a lista de extensões do catálogo, da exclusão e do observador de pasta |
+
+## 14. Pacotes de trabalho
 
 Cada arquivo tem um só dono. Os headers já existem; mudança de contrato passa pelo orquestrador. `CMakeLists.txt` usa GLOB, então ninguém precisa editá-lo.
 
@@ -151,7 +162,7 @@ Cada arquivo tem um só dono. Os headers já existem; mudança de contrato passa
 | **WP5 Shell da UI** | `src/main.cpp`, `src/ui/{app,layout,widgets,fonts,menu,delete_dialog}.cpp` e headers internos | WP4 |
 | **WP6 Telas de consulta** | `src/ui/screens/{library,sessions,filters,details}.cpp` e seus auxiliares `library_*`, `sessions_*`, `filters_*`, `details_*` | WP5 (`widgets`) |
 | **WP7 Telas de uso** | `src/ui/screens/{player,annotations,settings}.cpp`, `src/ui/{selector,sinpo,keyboard,wave_view}.cpp` e auxiliares `player_*`, `annotations_*`, `settings_*` | WP5 (`widgets`) |
-| **WP8 Pacote e aparelho** | `package/**`, `tools/{package,deploy,collect,ui-shots}.*`, `README.md`, `docs/{install,building,usage}.md`, `docs/device-testing.md` | WP0 |
+| **WP8 Pacote e aparelho** | `package/**`, `tools/{package,deploy,collect,ui-shots}.*`, `README.md`, `docs/{install,build,usage}.md`, `docs/device-testing.md` | WP0 |
 
 Ordem:
 

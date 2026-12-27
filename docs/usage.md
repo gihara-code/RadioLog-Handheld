@@ -60,11 +60,13 @@ São salvas na hora, sem botão Salvar, e ficam separadas dos arquivos do SDR++.
 
 ## Exportar CSV
 
-Menu > **Exportar CSV**. O arquivo (UTF-8, separado por vírgula, decimais com ponto) é gravado na pasta das gravações. No Excel em português, importe o arquivo escolhendo UTF-8 e vírgula. Se as gravações tiverem coordenadas, o app avisa antes de exportar.
+Menu > **Exportar CSV**. O arquivo (UTF-8, separado por vírgula, decimais com ponto) é gravado na pasta das gravações. **Todas** inclui também, no fim, as anotações de gravações já excluídas (coluna `deleted_utc`). No Excel em português, importe o arquivo escolhendo UTF-8 e vírgula. Se as gravações tiverem coordenadas, o app avisa antes de exportar.
 
 ## Excluir
 
 Menu > **Excluir gravação...**. Há duas confirmações; a segunda pede **segurar `X` por 2 s**. O áudio e o JSON são apagados de vez, sem lixeira. As anotações são mantidas e voltam se o mesmo arquivo for restaurado de uma cópia. Uma gravação em andamento no SDR++ não pode ser excluída nem tocada.
+
+Se o aparelho desligar no meio de uma exclusão, o app a conclui ou desfaz na abertura seguinte, mesmo que você tenha mudado de pasta. Se a pasta ou o cartão não estiver disponível, aparece o aviso "Exclusão pendente" com o caminho e nada é esquecido: recoloque o cartão e abra o app. Os arquivos `.rldel` e `.radiolog-exclusao-*` são dessa exclusão em andamento; não os apague à mão.
 
 ## Estados
 
@@ -78,5 +80,7 @@ Menu > **Excluir gravação...**. Há duas confirmações; a segunda pede **segu
 `Não informado` significa que o SDR++ não registrou o dado. Níveis são em dBFS, não calibrados.
 
 ## Configurações
+
+Armazenamento mostra o espaço usado e quantas anotações são de gravações excluídas, apaga as formas de onda, atualiza a biblioteca e reconstrói o índice (`recordings.jsonl`, só sem gravação em andamento).
 
 Pasta das gravações, tamanho da interface (com confirmação em 10 s), controles (perfil, trocar A/B e X/Y, remapear, testar), passo de busca, tocar partes em sequência, reduzir movimento, armazenamento e cache, sobre e licenças. Se um mapeamento sair errado, segure `L1` + `R1` por 3 s.

@@ -105,6 +105,18 @@ RG35XX H limitado a **1 núcleo** (`cpu1..3` offline) e **1008 MHz** de máximo,
 
 A memória não muda (31 a 53 MB). A onda do WAV não piora porque é limitada pelo cartão.
 
+## Conferência de exclusão e MP3 VBR (2026-12-26, depois da revisão 01)
+
+RG35XX H, programas de teste descartáveis em `/storage`, dados sintéticos, **cache de disco quente** (arquivos recém-escritos).
+
+| Medida | Valor |
+|---|---|
+| 5000 itens: varredura sem cache do app | 1,03 s (5000 JSON lidos) |
+| Conferência de exclusão lendo a pasta inteira (como era) | 0,54 s, 4999 JSON abertos |
+| Conferência de exclusão com o catálogo | 0,08 s, 0 JSON abertos |
+| Execução da exclusão (inclui os 0,5 s da segunda olhada no índice) | 0,73 s, 0 JSON abertos |
+| Abrir MP3 VBR sem quadro Info, 100 MiB (6 h 47 min) | 0,18 s |
+
 ## Não medido
 
 - R36S, X55 e Air X reais.

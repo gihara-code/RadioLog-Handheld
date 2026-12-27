@@ -17,13 +17,14 @@ Os headers são a fonte da verdade; este arquivo é o mapa. Todos compilam sozin
 | `core/settings.h`, `core/jobs.h`, `core/folder_watch.h`, `core/format.h` | ajustes, filas de trabalho, inotify, textos pt-BR |
 | `audio/decoder.h`, `audio/sink.h`, `audio/player.h`, `audio/time_stretch.h`, `audio/waveform.h` | áudio |
 | `platform/input.h` | botões, perfis, remapeamento, repetição (lógica pura) |
+| `platform/input_delete_flow.h` | passos das confirmações de exclusão (lógica pura) |
 | `platform/platform.h` | janela, laço, quadro, captura, bateria, criação do sink |
 | `ui/theme.h`, `ui/screen.h`, `ui/widgets.h` | tokens, contrato das telas, peças |
 
 ## Regras
 
 - `nullopt` = `null` ou ausente no JSON. Nunca vira zero nem texto vazio.
-- Chave de um item na UI: `metadataFile`. `recordingId` é a chave das anotações e pode faltar em JSON ilegível.
+- Chave de um item na UI e no Player (`PlayItem::key`): `metadataFile`. `recordingId` é a chave das anotações e pode faltar em JSON ilegível.
 - Erros esperados voltam em `Status` ou enum, com texto pt-BR. Exceções não cruzam módulos.
 - `CatalogSnapshot`, `Waveform` publicada e `PlayerStatus` podem ser lidos em qualquer thread.
 - Bloqueiam e só rodam em `JobQueue`: `Catalog::scan`, `loadDetails`, `AnnotationStore::flush`, `exportCsv`, `DeletionService::plan`/`execute`/`recover`, `WaveformCache::store`, `buildWaveform`.
@@ -44,18 +45,23 @@ Nesta ordem. Ausente = campo vazio. Números com ponto; horários em ISO 8601 UT
 ```text
 recording_id, session_id, part, state, finalization_reason, audio_file, metadata_file, audio_present,
 format, size_bytes, start_utc, end_utc, utc_offset_minutes, duration_s, sample_rate_hz, channels,
-bitrate_kbps, preroll_recorded_s, peak_dbfs, rms_dbfs, dropped_samples,
+bitrate_kbps, preroll_recorded_s, peak_dbfs, rms_dbfs, dropped_samples, clipped_samples, capture_gain_db,
 frequency_hz, center_frequency_hz, band, mode, filter_bandwidth_hz, source, tuner_gain_db, ppm,
-level_unit, level_min, level_max, level_mean, noise_floor_mean, snr_min_db, snr_max_db, snr_mean_db,
-signal_losses, station_name, memory_name, callsign, country, language, service, transmission_type,
+squelch_enabled, squelch_level_db, tuner_agc, rtl_agc, bias_tee, iq_sample_rate_hz,
+level_unit, level_min, level_max, level_mean, noise_floor_min, noise_floor_max, noise_floor_mean,
+snr_unit, snr_min, snr_max, snr_mean, signal_losses, audio_interruptions,
+station_name, memory_name, callsign, country, language, service, transmission_type,
 rds_pi, rds_ps, rds_pty, rds_radiotext, dongle_product, dongle_tuner, device_model,
+software_application, software_version, sdrpp_version,
 antenna_type, antenna_model, antenna_length_m, antenna_orientation,
 location_name, latitude, longitude, altitude_m, maidenhead, event_count,
+station_file_station, station_file_locality, station_file_operator, station_file_equipment,
+station_file_antenna, station_file_rating, station_file_sinpo, station_file_tags, station_file_comments,
 user_station, user_country, user_language, user_sinpo_s, user_sinpo_i, user_sinpo_n, user_sinpo_p,
-user_sinpo_o, user_rating, user_tags, user_comments, user_updated_utc
+user_sinpo_o, user_rating, user_tags, user_comments, user_updated_utc, deleted_utc
 ```
 
-`level_*` e `noise_floor_mean` estão na unidade de `level_unit` (dBFS não calibrado). `audio_present`: `true`/`false`. `user_tags`: separadas por `; `. O número de série do dongle nunca é exportado. Coordenadas saem só se o usuário as ligou no SDR++; a UI avisa antes de exportar quando houver.
+`level_*` e `noise_floor_*` estão na unidade de `level_unit` (dBFS não calibrado); `snr_*` na de `snr_unit`. `audio_present`: `true`/`false`. `user_tags`: separadas por `; `. Lista ou objeto no JSON sai como JSON compacto. `station_file_*` é a seção `manual` do JSON (a estação do ouvinte, não a emissora). Em "Todas", as anotações de gravações excluídas vêm no fim, com `deleted_utc`. O número de série do dongle nunca é exportado. Coordenadas saem só se o usuário as ligou no SDR++; a UI avisa antes de exportar quando houver.
 
 ## Diretórios
 

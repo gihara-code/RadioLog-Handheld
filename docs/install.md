@@ -55,7 +55,9 @@ bash /storage/roms/ports/radiolog/uninstall.sh           # mantém anotações e
 bash /storage/roms/ports/radiolog/uninstall.sh --purge   # apaga também anotações, ajustes, cache e logs
 ```
 
-`--purge` não tem volta. Ele é recusado se houver uma exclusão pendente (abra o app uma vez antes). Gravações e CSV exportados nunca são tocados.
+`--purge` não tem volta. Ele é recusado se houver uma exclusão pendente e mostra em qual pasta: deixe a pasta disponível e abra o app uma vez. Se ela não existe mais, `--purge --discard-pending` esquece a pendência sem apagar nenhum arquivo dela (renomeie os `.rldel`, tirando o sufixo, para recuperar). Gravações e CSV exportados nunca são tocados.
+
+Se uma atualização for interrompida e o app sumir do menu, rode o `install.sh` de novo: ele primeiro restaura a versão anterior (`radiolog.old`).
 
 ## Problemas
 

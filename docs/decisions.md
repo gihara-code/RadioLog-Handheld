@@ -29,31 +29,39 @@ O risco é o app trocar o arquivo enquanto o SDR++ anexa ao antigo. `removeIndex
 
 1. Gravação ativa na pasta: não mexe, devolve `Deferred`.
 2. Abre o arquivo e guarda o descritor, o inode e o tamanho. Copia todas as linhas, byte a byte, menos as que têm o mesmo `recording_id` **e** `metadata_file`. Se nenhuma sai: `NothingToDo`.
-3. Grava em `recordings.jsonl.radiolog.tmp` (nome diferente do `.tmp` do SDR++) com fsync.
+3. Grava em `recordings.jsonl.radiolog.tmp` (nome diferente do `.tmp` do SDR++) com fsync. Um resto com esse nome é removido antes e o arquivo é criado com `O_EXCL | O_NOFOLLOW`: um link plantado nunca é seguido.
 4. Confere inode e tamanho. Mudaram: recomeça, até 3 vezes; depois `Deferred`.
 5. `rename`.
 6. Pelo descritor antigo, confere se o arquivo antigo cresceu depois do passo 2; se sim, anexa os bytes novos ao arquivo atual. Repete após 500 ms.
 
 Se ainda assim uma linha se perder, o SDR++ a refaz na próxima partida, pois faltará linha. Se sobrar, os leitores a ignoram, pois o JSON não existe.
 
+"Reconstruir índice" (Configurações > Armazenamento) gera o mesmo texto de `recordings.py rebuild` e usa os passos 3 a 6; é recusado com gravação ativa.
+
 Alternativas: `flock` (o SDR++ não participa); apagar a linha no lugar com espaços (sem corrida, mas `recordings.py check` acusa linha inválida); não atualizar nunca (contraria o requisito).
 
 ## D8. Exclusão em duas fases
 Áudio e JSON são dois arquivos e não há remoção atômica dos dois.
 
-1. Relê o JSON e exige: `state` diferente de `recording`, mesma identidade da confirmação (inode, tamanho, mtime), nomes simples, arquivos regulares, áudio sem alteração há 15 s e não usado por outro JSON.
-2. Grava o diário (fase `prepared`) com fsync.
+Bloqueiam a exclusão (nada muda): `state` diferente de `complete` ou `incomplete` (inclusive `recording` e desconhecido); schema, versão ou `recording_id` diferentes do confirmado; áudio que não seja `.wav`, `.mp3` ou `.flac`, ou com separador de caminho; mais de um áudio com o nome do JSON; áudio ou JSON que seja link simbólico ou não seja arquivo comum; áudio usado por outro JSON, inclusive por hard link; resto `.rldel` com o mesmo nome; áudio alterado há menos de 15 s; pasta somente leitura; pendência anterior para o mesmo arquivo.
+
+1. Relê o JSON e exige a mesma identidade da confirmação: conteúdo, tamanho e mtime do JSON; nome, tamanho e mtime do áudio (e inode do áudio, fora de FAT/exFAT/FUSE, onde ele muda sozinho).
+2. Cria na pasta um marcador vazio `.radiolog-exclusao-<único>` e grava o diário (fase `prepared`, com o nome do marcador), ambos com fsync.
 3. Renomeia o JSON para `<nome>.json.rldel` e depois o áudio para `<nome>.<ext>.rldel`. O JSON sai primeiro: se parar aí, o SDR++ não vê uma gravação sem áudio. Falha: desfaz.
 4. Relê o JSON renomeado: se virou `recording` ou mudou, desfaz.
 5. Diário para `committed`. Daqui em diante a exclusão sempre se conclui.
-6. Marca a anotação (`markDeleted` + `flush`), remove os dois `.rldel`, ajusta o JSONL (D7) e apaga o diário. Índice adiado: o diário guarda só essa pendência.
+6. Marca a anotação (`markDeleted` + `flush`), remove os dois `.rldel`, ajusta o JSONL (D7), atualiza o diário e só então apaga o marcador. Índice adiado: o diário guarda só essa pendência.
 
-`recover()` desfaz `prepared` e conclui `committed`. Não apaga `.rldel` sem diário correspondente. Exclusão definitiva, sem lixeira: o usuário quer liberar espaço, e há duas confirmações.
+`recover()` desfaz `prepared` e conclui `committed`, na pasta atual e em qualquer outra pasta registrada que esteja acessível (nas outras, o JSONL espera). O marcador prova que a pasta aberta é a mesma: sem ele (cartão ausente, pasta vazia, outro cartão no mesmo caminho), um arquivo que não está lá não conta como apagado, a anotação não é marcada e o diário fica, com um aviso que cita a pasta. Não apaga `.rldel` sem diário correspondente. `uninstall.sh --purge` recusa uma pendência; `--discard-pending` a esquece sem tocar nos arquivos.
+
+Exclusão definitiva, sem lixeira: o usuário quer liberar espaço, e há duas confirmações.
 
 `recording` antigo (sem atualização) continua bloqueado: só o SDR++ sabe se está ativo, e ele o recupera na próxima partida. O app mostra essa explicação.
 
+A conferência de áudio compartilhado e de gravação ativa usa o que a varredura já leu e só abre os JSON cujo `stat` mudou (e os que não são gravações paradas); a primeira conferência antes da varredura terminar lê tudo, e pode ser cancelada com `B`.
+
 ## D9. Anotações de gravações excluídas
-São mantidas, com data da exclusão, arquivo, horário, frequência e modo. Não aparecem na Biblioteca nem no CSV; Configurações > Armazenamento mostra a quantidade. Se o mesmo `recording_id` reaparecer (cópia de segurança restaurada), voltam a valer sozinhas. Não há limpeza automática. Só se marca `deleted` o que o app excluiu: arquivo sumido pode ser cartão retirado ou outra pasta.
+São mantidas, com data da exclusão, arquivo, horário, frequência e modo. Não aparecem na Biblioteca; Configurações > Armazenamento mostra a quantidade, e Exportar CSV > Todas as inclui no fim (`audio_present=false`, `deleted_utc` preenchida). Se o mesmo `recording_id` reaparecer (cópia de segurança restaurada), voltam a valer sozinhas. Não há limpeza automática nem lista na tela. Só se marca `deleted` o que o app excluiu: arquivo sumido pode ser cartão retirado ou outra pasta.
 
 ## D10. Gravação ativa não toca
 O design-system desabilita tocar e excluir, e a mesma regra cobre a forma de onda. Evita ler um arquivo em escrita e disputar CPU com o receptor.
@@ -63,6 +71,15 @@ Deixa o binário independente da versão de C++ do sistema e compatível com ROC
 
 ## D12. CSV sem BOM, vírgula e ponto decimal
 Formato previsível para ferramentas (RFC 4180). O Excel em português exige importar escolhendo UTF-8 e vírgula; a documentação de uso explica. O conteúdo não é alterado para neutralizar fórmulas.
+
+## D13. Valores fora do tipo esperado
+Lista ou objeto onde se esperava um valor simples (`station.json` é editado à mão) aparece como JSON compacto, cortado em 200 bytes; só `null` ou ausente é "Não informado". `part` ausente ou inválida fica desconhecida (tela "?"): vai para o fim da sessão e não conta como lacuna nem duplicata. `audio.capture_gain_db` e o evento `capture_gain` aparecem em Detalhes, nos eventos e no CSV; níveis não são corrigidos por ele.
+
+## D14. Colunas do CSV
+Entram os campos que ajudam a comparar recepções e a preencher relatórios, inclusive a seção `manual` (como `station_file_*`, separada das anotações `user_*`). Ficam de fora os que só descrevem o aparelho ou o arquivo (kernel, sistema, commit, codificador, fabricante e USB do receptor, número de série, `frontend`, RDS estendido); eles continuam nos Detalhes. Lista em `interfaces.md`.
+
+## D15. Chave do Player
+O Player identifica cada item pelo `metadataFile`: `recording_id` falta nos ilegíveis e se repete em cópias.
 
 # Divergências
 
