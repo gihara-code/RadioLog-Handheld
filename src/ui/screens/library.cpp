@@ -368,7 +368,7 @@ public:
         const UiProfile profile = kit::profile();
         Rect listArea = kit::inset(area, m.margin, 0);
         Rect detail{};
-        if (profile != UiProfile::Compact) {
+        if (profile != UiProfile::Compact && !kit::narrowed(area)) {
             const float width = profile == UiProfile::FullHd ? std::floor(area.w * 808 / 1920)
                                                              : std::floor(std::min(552.0f, area.w * 0.432f));
             detail = { area.x + area.w - m.margin - width, area.y, width, area.h };
@@ -377,8 +377,7 @@ public:
         drawList(listArea, focused && (zone == 0 || profile == UiProfile::Compact));
 
         const RecordingSummary* item = current();
-        const bool covered = kit::currentScreen() == ScreenId::Filters;
-        if (profile == UiProfile::Compact || !item || covered) { return; }
+        if (detail.w <= 0 || !item) { return; }
         pane.show(item->metadataFile, zone > 0 ? 0 : PANE_DELAY_MS);
         pane.refresh();
         detail.y += m.space[1];

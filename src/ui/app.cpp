@@ -735,13 +735,21 @@ void App::draw() {
     widgets::fill(full, theme::BG_CANVAS);
     drawTopBar({ 0, 0, full.w, m.topBar });
 
+    // Ao lado de uma folha a tela de baixo se reduz, sem nada escondido.
+    Rect base = content;
+    const bool sheet = app.layout.profile != UiProfile::Compact
+        && (filtersAsSheet() || std::any_of(overlays.begin(), overlays.end(), [](const auto& overlay) {
+               const ShellScreen* shell = dynamic_cast<const ShellScreen*>(overlay.get());
+               return shell && shell->usesSheet();
+           }));
+    if (sheet) { base.w -= kit::sheetWidth(content); }
     kit::pushClip(content);
     if (filtersAsSheet()) {
-        screen(stack[stack.size() - 2].screen).draw(content, false);
+        screen(stack[stack.size() - 2].screen).draw(base, false);
         screen(ScreenId::Filters).draw(kit::sheet(content, ""), overlays.empty());
     }
     else {
-        screen(currentScreen()).draw(content, overlays.empty());
+        screen(currentScreen()).draw(base, overlays.empty());
     }
     kit::popClip();
     // Modais escurecem a tela toda; o rodape vem depois e continua legivel.

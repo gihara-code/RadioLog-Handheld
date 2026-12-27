@@ -103,7 +103,7 @@ public:
         sync();
         const UiProfile profile = kit::profile();
         Rect content = kit::inset(area, m.margin, 0);
-        if (profile == UiProfile::Compact) {
+        if (profile == UiProfile::Compact || kit::narrowed(area)) {
             if (inParts) { drawParts(content, focused); }
             else { drawList(content, focused); }
             return;
@@ -115,7 +115,7 @@ public:
         right.w = width;
         content.w = right.x - m.gap - content.x;
         drawList(content, focused && !inParts);
-        if (kit::currentScreen() != ScreenId::Filters) { drawParts(right, focused && inParts); }
+        drawParts(right, focused && inParts);
     }
 
     std::vector<Hint> hints() const override {

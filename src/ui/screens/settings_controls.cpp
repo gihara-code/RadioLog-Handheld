@@ -37,6 +37,7 @@ std::string position(Button button) {
 
 class ControlsSheet : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     explicit ControlsSheet(AppContext& app) : app(app) {}
 
     void enter(const Route&) override {}

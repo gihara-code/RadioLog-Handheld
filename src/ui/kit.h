@@ -25,6 +25,7 @@ public:
     // false: SELECT+A/setas/X nao sao interceptados (teclado, exclusao).
     virtual bool allowsGlobalCombos() const { return true; }
     virtual bool hidesToast() const { return false; } // nada por cima do assistente
+    virtual bool usesSheet() const { return false; }  // folha lateral: a tela de baixo encolhe
 };
 
 // Implementado pelo WP7 em keyboard.cpp; o shell usa em AppContext::editText.
@@ -95,6 +96,9 @@ void button(const Rect& rect, const std::string& label, bool focused, bool dange
 // Folha lateral (tela cheia no Compact). area = Rect recebido pelo overlay.
 // Desenha fundo e titulo ("" = sem) e devolve o miolo.
 Rect sheet(const Rect& area, const std::string& title);
+float sheetWidth(const Rect& area);
+// A tela esta desenhando ao lado de uma folha: usa uma coluna so.
+bool narrowed(const Rect& area);
 // Veu sobre a tela toda + caixa centrada; devolve o miolo.
 Rect modal(float contentHeight);
 Rect panelContent(const Rect& rect, const std::string& title); // miolo de widgets::panel

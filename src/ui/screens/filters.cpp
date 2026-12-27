@@ -156,6 +156,7 @@ enum class Facet { Band, Mode, Station };
 
 class FacetPicker : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     FacetPicker(AppContext& app, Facet facet) : app(app), facet(facet) {}
 
     bool allowsGlobalCombos() const override { return true; }

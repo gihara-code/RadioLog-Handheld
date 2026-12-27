@@ -567,10 +567,14 @@ void button(const Rect& rect, const std::string& label, bool focused, bool dange
         widgets::Align::Center);
 }
 
+float sheetWidth(const Rect& area) { return std::min(area.w, pick(552, 552, 760)); }
+
+bool narrowed(const Rect& area) { return area.w < frameLayout.content.w - 1; }
+
 Rect sheet(const Rect& area, const std::string& title) {
     Rect box = area;
     if (frameLayout.profile != UiProfile::Compact) {
-        const float w = std::min(area.w, pick(552, 552, 760));
+        const float w = sheetWidth(area);
         box = { area.x + area.w - w, area.y, w, area.h };
         widgets::fill({ area.x, area.y, area.w - w, area.h }, 0x00000055);
         widgets::fill(box, theme::BG_BAR);

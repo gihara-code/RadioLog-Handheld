@@ -42,6 +42,7 @@ std::string middle(const std::string& path, float width) {
 
 class FolderPicker : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     explicit FolderPicker(AppContext& app) : app(app), listing(std::make_shared<Listing>()) {}
 
     void enter(const Route&) override {

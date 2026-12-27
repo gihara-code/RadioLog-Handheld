@@ -216,7 +216,7 @@ public:
         }
         load(*item);
         const UiProfile profile = kit::profile();
-        if (profile == UiProfile::Compact) {
+        if (profile == UiProfile::Compact || kit::narrowed(area)) {
             drawMain(kit::inset(area, m.margin, m.space[0]), *item);
             return;
         }

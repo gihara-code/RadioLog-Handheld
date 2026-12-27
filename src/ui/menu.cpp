@@ -99,6 +99,7 @@ void startExport(AppContext& app, std::vector<size_t> items, bool includeDeleted
 
 class MainMenu : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     MainMenu(AppContext& app, const std::string& metadataFile) : app(app), target(metadataFile) {}
 
     void enter(const Route&) override {

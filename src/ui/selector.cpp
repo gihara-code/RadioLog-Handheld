@@ -19,6 +19,7 @@ struct Entry {
 
 class Selector : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     Selector(AppContext& app, SelectorOptions options)
         : app(app), options(std::move(options)), alive(std::make_shared<bool>(true)) {}
 

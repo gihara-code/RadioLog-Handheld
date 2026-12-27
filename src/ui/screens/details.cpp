@@ -849,7 +849,7 @@ public:
             return;
         }
         view.refresh();
-        const bool compact = kit::profile() == UiProfile::Compact;
+        const bool compact = kit::profile() == UiProfile::Compact || kit::narrowed(area);
         Rect content = kit::inset(area, m.margin, m.space[1]);
         if (!compact) {
             Rect index = content;

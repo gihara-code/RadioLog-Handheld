@@ -101,6 +101,7 @@ private:
 
 class StorageSheet : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     explicit StorageSheet(AppContext& app) : app(app), bytes(std::make_shared<Opt<uint64_t>>()) {}
 
     void enter(const Route&) override {
@@ -208,6 +209,7 @@ private:
 
 class AboutSheet : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     void enter(const Route&) override {}
 
     bool handle(const ActionEvent& event) override {
@@ -236,13 +238,20 @@ public:
         const theme::Metrics& m = kit::metrics();
         const Rect inner = kit::sheet(area, "Sobre e licenças");
         const float height = widgets::lineHeight(theme::Font::Meta) + m.space[0];
-        const size_t total = sizeof(lines) / sizeof(lines[0]);
+        const float width = inner.w - m.scrollbar - m.space[1];
+        std::vector<std::pair<std::string, bool>> wrapped;     // linha, titulo
+        for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+            std::vector<std::string> parts = kit::wrap(lines[i], theme::Font::Meta, width);
+            if (parts.empty()) { parts.push_back({}); }
+            for (const std::string& part : parts) { wrapped.emplace_back(part, i == 0 || i == 4); }
+        }
+        const size_t total = wrapped.size();
         const size_t visible = std::max<size_t>(1, (size_t)(inner.h / height));
         last = total > visible ? total - visible : 0;
         first = std::min(first, last);
         for (size_t i = first; i < total && i < first + visible; i++) {
-            widgets::text({ inner.x, inner.y + (i - first) * height, inner.w - m.scrollbar - m.space[1], height },
-                theme::Font::Meta, i == 0 || i == 4 ? theme::ACCENT : theme::TEXT, lines[i]);
+            widgets::text({ inner.x, inner.y + (i - first) * height, width, height }, theme::Font::Meta,
+                wrapped[i].second ? theme::ACCENT : theme::TEXT, wrapped[i].first);
         }
         widgets::scrollbar(inner, first, visible, total);
     }

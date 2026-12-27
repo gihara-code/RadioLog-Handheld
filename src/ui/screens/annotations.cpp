@@ -123,7 +123,10 @@ public:
         const UiProfile profile = kit::profile();
         Rect inner = kit::inset(area, m.margin, m.space[1]);
         Rect context{}, session{};
-        if (profile == UiProfile::Wide) {
+        if (kit::narrowed(area)) {
+            // So o formulario.
+        }
+        else if (profile == UiProfile::Wide) {
             context = inner;
             context.w = std::floor((inner.w - m.gap) * 0.45f);
             context.x = inner.x + inner.w - context.w;

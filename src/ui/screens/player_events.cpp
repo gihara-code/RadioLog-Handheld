@@ -91,6 +91,7 @@ namespace {
 
 class EventsSheet : public ShellScreen {
 public:
+    bool usesSheet() const override { return true; }
     EventsSheet(AppContext& app, std::shared_ptr<const EventData> data, int current,
         std::function<void(int)> jump, std::function<double()> position)
         : app(app), data(std::move(data)), jump(std::move(jump)), position(std::move(position)), current(current) {
