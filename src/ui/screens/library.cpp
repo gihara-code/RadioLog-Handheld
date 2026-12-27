@@ -1,5 +1,7 @@
 #include "core/format.h"
 #include "ui/screens/shared.h"
+#include "ui/screens/settings_parts.h"
+#include <unordered_set>
 
 #include <algorithm>
 #include <cmath>
@@ -31,6 +33,22 @@ size_t firstPlayable(const AppContext& app) {
         if (playable(app.view->items[app.results[i]])) { return i; }
     }
     return 0;
+}
+
+// Sessao com mais de uma parte no catalogo (calculado uma vez por versao).
+static bool multiPart(const AppContext& app, const RecordingSummary& item) {
+    static CatalogPtr seen;
+    static std::unordered_set<std::string> several;
+    if (seen != app.view) {
+        seen = app.view;
+        several.clear();
+        std::unordered_set<std::string> once;
+        for (size_t i = 0; seen && i < seen->items.size(); i++) {
+            const std::string& id = seen->items[i].sessionId;
+            if (!id.empty() && !once.insert(id).second) { several.insert(id); }
+        }
+    }
+    return item.part > 1 || several.count(item.sessionId) > 0;
 }
 
 float starsWidth() {
@@ -173,7 +191,19 @@ void recordingRow(AppContext& app, const Rect& rect, const RecordingSummary& ite
     const float stars = notes && notes->rating ? starsWidth() : 0;
     const std::string band = item.warnings & WarnUnreadable ? std::string() : bandLabel(item.band.value_or(""));
     static const char* FORMATS[] = { "", "WAV", "MP3", "FLAC" };
-    const std::string format = FORMATS[(int)item.format];
+    std::string format = FORMATS[(int)item.format];
+    // Parte de uma sessao: o numero vale mais que banda e formato. O total nao
+    // e registrado, entao nao aparece.
+    if (part == 0 && item.part > 0 && multiPart(app, item)) {
+        const std::string label = "Parte " + std::to_string(item.part);
+        const float width = widgets::textWidth(theme::Font::Meta, label);
+        if (x + width <= limit) {
+            widgets::text({ x, bottom.y, width + 1, bottom.h }, theme::Font::Meta,
+                focused ? theme::TEXT_ON_FOCUS : theme::TEXT, label);
+            x += width + 2 * gap;
+        }
+        format.clear();
+    }
     const float bandWidth = band.empty() ? 0 : widgets::textWidth(theme::Font::Meta, band);
     const float formatWidth = format.empty() ? 0 : widgets::textWidth(theme::Font::Meta, format);
     // Faltando espaco, sai primeiro o formato, depois a banda.
@@ -203,17 +233,19 @@ Blank blankState(const AppContext& app) {
 void drawBlank(const AppContext& app, Blank state, const Rect& area) {
     switch (state) {
         case Blank::Indexing:
-            widgets::message(area, "Indexando a biblioteca…", "As gravações aparecem assim que forem lidas.");
+            widgets::message(area, "Indexando a biblioteca…", "As gravações aparecem assim que forem lidas.",
+                widgets::Icon::Folder);
             break;
         case Blank::NoFolder:
             widgets::message(area, "Pasta não encontrada",
-                app.settings.recordingsFolder + "\nO cartão está inserido?");
+                app.settings.recordingsFolder + "\nO cartão está inserido?", widgets::Icon::Warn);
             break;
         case Blank::Empty:
-            widgets::message(area, "Nenhuma gravação aqui", "Grave no SDR++ Handheld ou escolha outra pasta.");
+            widgets::message(area, "Nenhuma gravação aqui", "Grave no SDR++ Handheld ou escolha outra pasta.",
+                widgets::Icon::Folder);
             break;
         case Blank::NoMatch:
-            widgets::message(area, "Nada com estes filtros", filterSummary(app.query));
+            widgets::message(area, "Nada com estes filtros", filterSummary(app.query), widgets::Icon::Funnel);
             break;
         case Blank::None:
             break;
@@ -229,7 +261,7 @@ bool handleBlank(AppContext& app, Blank state, const ActionEvent& event) {
     }
     if ((event.action == Action::Confirm && state == Blank::Empty)
         || (event.action == Action::Filter && state == Blank::NoFolder)) {
-        app.navigate({ ScreenId::Settings, "", "" });
+        app.openOverlay(createFolderPicker(app));
         return true;
     }
     if (event.action == Action::Filter && state == Blank::NoMatch) {

@@ -43,6 +43,7 @@ public:
     void remove(const std::string& recordingId);
     void clear();
     uint64_t bytes() const;
+    static uint64_t generation();      // muda quando o cache muda
 private:
     std::string directory;
     uint64_t maxBytes;

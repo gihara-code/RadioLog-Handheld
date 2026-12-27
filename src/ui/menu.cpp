@@ -11,7 +11,7 @@ namespace radiolog {
 namespace {
 
 enum class Command {
-    NowPlaying, Details, Annotations, Session, Delete, Filters, Export, Refresh, Settings, Help, Quit,
+    NowPlaying, Details, Annotations, Session, Delete, Export, Refresh, Settings, Help, Quit,
     ExportAll, ExportFiltered, None
 };
 
@@ -168,7 +168,7 @@ public:
                 widgets::fill({ inner.x, y - m.space[0] / 2 - 1, width, 2 }, theme::WAVE_IDLE);
             }
             widgets::menuRow({ inner.x, y, width, m.rowMenu }, entry.label, entry.value, i == list.selected, false,
-                entry.opens, entry.enabled);
+                entry.opens, entry.enabled, entry.command == Command::Delete);
             y += step;
         }
         widgets::scrollbar(inner, list.first, visible, entries.size());
@@ -182,7 +182,12 @@ public:
 
     std::vector<Hint> hints() const override {
         if (mode == Mode::Help) { return { { Action::Up, "Rolar" }, { Action::Back, "Voltar" } }; }
-        return { { Action::Confirm, "Abrir" }, { Action::Back, "Voltar" } };
+        // O rodape diz o que A faz de fato.
+        const Command command = list.selected < entries.size() ? entries[list.selected].command : Command::None;
+        const char* verb = command == Command::Refresh ? "Atualizar" : command == Command::Quit ? "Sair"
+            : command == Command::ExportAll || command == Command::ExportFiltered
+                || (command == Command::Export && !app.query.hasFilters()) ? "Exportar" : "Abrir";
+        return { { Action::Confirm, verb }, { Action::Back, "Voltar" } };
     }
 
 private:
@@ -232,7 +237,6 @@ private:
             }
             return;
         }
-        if (app.player.status().state != PlayState::Stopped) { add(Command::NowPlaying, "Tocando agora"); }
         const RecordingSummary* item = kit::findItem(app.view, target);
         if (item) {
             add(Command::Details, "Detalhes");
@@ -242,7 +246,14 @@ private:
                 notes.reason = "Sem identificador no arquivo de dados: não dá para anotar.";
             }
             if (!item->sessionId.empty()) { add(Command::Session, "Ver sessão"); }
+        }
+        if (origin != ScreenId::Player && app.player.status().state != PlayState::Stopped) {
+            add(Command::NowPlaying, "Tocando agora");
+        }
+        if (item) {
+            const bool above = !entries.empty();
             Entry& remove = add(Command::Delete, "Excluir gravação…");
+            remove.divider = above;
             if (item->state == RecordingState::Active) {
                 remove.enabled = false;
                 remove.reason = "Gravação em andamento no SDR++.";
@@ -253,11 +264,10 @@ private:
             }
         }
         const size_t general = entries.size();
-        add(Command::Filters, "Filtros e ordenação");
-        add(Command::Export, "Exportar CSV");
+        add(Command::Export, "Exportar CSV", app.query.hasFilters());
         add(Command::Refresh, "Atualizar biblioteca", false);
-        add(Command::Settings, "Configurações");
         add(Command::Help, "Ajuda dos controles");
+        add(Command::Settings, "Configurações");
         add(Command::Quit, "Sair", false);
         if (general > 0) { entries[general].divider = true; }
     }
@@ -296,11 +306,13 @@ private:
                 app.openOverlay(std::move(dialog));
                 break;
             }
-            case Command::Filters: go(ScreenId::Filters); break;
             case Command::Export:
-                mode = Mode::Export;
-                build();
-                break;
+                if (app.query.hasFilters()) {
+                    mode = Mode::Export;
+                    build();
+                    break;
+                }
+                [[fallthrough]];        // sem filtro nao ha o que escolher
             case Command::ExportAll: {
                 Query all;
                 all.sort = app.query.sort;

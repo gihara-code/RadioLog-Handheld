@@ -4,6 +4,7 @@
 #include "core/fs_util.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -358,8 +359,13 @@ void WaveformCache::remove(const std::string& recordingId)
         unlink(path.c_str());
 }
 
+static std::atomic<uint64_t> cacheGeneration{0};
+
+uint64_t WaveformCache::generation() { return cacheGeneration; }
+
 void WaveformCache::clear()
 {
+    cacheGeneration++;
     for (const Entry& entry : listEntries(directory))
         unlink(entry.path.c_str());
 }

@@ -97,6 +97,8 @@ void button(const Rect& rect, const std::string& label, bool focused, bool dange
 // Desenha fundo e titulo ("" = sem) e devolve o miolo.
 Rect sheet(const Rect& area, const std::string& title);
 float sheetWidth(const Rect& area);
+// Centrado, reduzindo o corpo ate caber na largura.
+void textFit(const Rect& rect, theme::Font font, uint32_t color, const std::string& value);
 // A tela esta desenhando ao lado de uma folha: usa uma coluna so.
 bool narrowed(const Rect& area);
 // Veu sobre a tela toda + caixa centrada; devolve o miolo.

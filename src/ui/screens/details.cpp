@@ -124,7 +124,7 @@ void DetailsView::refresh() {
     if (!current) { return; }
     const std::string key = target + "|" + std::to_string(current->audioMtimeNs) + "|"
         + std::to_string(current->audioBytes.value_or(0)) + "|" + std::to_string((int)current->state) + "|"
-        + std::to_string(current->durationS.value_or(-1));
+        + std::to_string(current->durationS.value_or(-1)) + "|" + std::to_string(WaveformCache::generation());
     if (key == wantedKey) {
         dueMs = 0;
         return;
@@ -288,6 +288,12 @@ void DetailsView::drawWave(const Rect& rect) const {
     }
     const float gain = std::min(127.0f / peak, 15.85f) / 127.0f;
     const int total = wave->complete ? (int)wave->bins.size() : Waveform::BINS;
+    // Se e a gravacao tocando, a parte ja ouvida fica marcada.
+    float played = -1;
+    const PlayerStatus player = app.player.status();
+    if (player.state != PlayState::Stopped && player.key == target && player.durationS && *player.durationS > 0) {
+        played = inner.x + inner.w * (float)std::clamp(player.positionS / *player.durationS, 0.0, 1.0);
+    }
     for (int b = 0; b < bars; b++) {
         const int from = (int)((int64_t)b * total / bars);
         const int to = std::max(from + 1, (int)((int64_t)(b + 1) * total / bars));
@@ -299,8 +305,10 @@ void DetailsView::drawWave(const Rect& rect) const {
         const float top = std::min(inner.h / 2, high * gain * inner.h / 2);
         const float bottom = std::min(inner.h / 2, -low * gain * inner.h / 2);
         widgets::fill({ inner.x + b * step, middle - std::max(1.0f, top), bar,
-                          std::max(1.0f, top) + std::max(1.0f, bottom) }, theme::WAVE_IDLE);
+                          std::max(1.0f, top) + std::max(1.0f, bottom) },
+            inner.x + b * step < played ? theme::ACCENT : theme::WAVE_IDLE);
     }
+    if (played >= 0) { widgets::fill({ std::floor(played), inner.y, 2, inner.h }, theme::TEXT); }
 }
 
 std::vector<DetailsView::Block> DetailsView::build(Section section, float width) const {

@@ -113,7 +113,10 @@ void WaveView::request(AppContext& app, const std::string& folder, const Recordi
         }
         const WaveformPtr result = buildWaveform(path, duration, cancel,
             [player] { return player->bufferHealthy(); }, publish);
-        if (result) { cache->store(cacheKey, *result); }
+        if (result) {
+            cache->store(cacheKey, *result);
+            platform->wake();           // miniaturas abertas se atualizam
+        }
         else if (!cancel) {
             {
                 std::lock_guard<std::mutex> lock(state->mutex);
@@ -246,9 +249,11 @@ void WaveView::draw(const Rect& wave, const Rect& lane, const WaveParams& p) {
     // Marcadores, agrupando os que se sobrepoem.
     if (lane.h > 0 && p.events) {
         const float size = fullHd ? 20.0f : kit::profile() == UiProfile::Wide ? 14.0f : 12.0f;
+        // Faixas fixas: os grupos nao se encadeiam nem se atropelam.
+        const float bin = fullHd ? 40.0f : kit::profile() == UiProfile::Wide ? 28.0f : 24.0f;
         struct Group {
-            float x = 0, last = 0;
-            int count = 0, severity = -1;
+            float x = 0;
+            int bin = 0, count = 0, severity = -1;
             const std::string* type = nullptr;
         };
         std::vector<Group> groups;
@@ -259,32 +264,32 @@ void WaveView::draw(const Rect& wave, const Rect& lane, const WaveParams& p) {
             if (!visible(x)) { continue; }
             x = std::clamp(x, lane.x + size / 2, lane.x + lane.w - size / 2);
             const int severity = styleOf(event.type).severity;
-            if (groups.empty() || x - groups.back().last >= size + 2) {
-                groups.push_back({ x, x, 1, severity, &event.type });
+            const int at_bin = (int)((x - lane.x) / bin);
+            if (groups.empty() || at_bin != groups.back().bin) {
+                groups.push_back({ x, at_bin, 1, severity, &event.type });
             }
             else {
                 Group& g = groups.back();
                 g.count++;
-                g.last = x;
                 g.severity = std::max(g.severity, severity);
             }
         }
         const float cy = std::floor(lane.y + lane.h / 2);
         for (const Group& g : groups) {
-            const float x = std::floor((g.x + g.last) / 2);
-            const uint32_t tone = g.count > 1
-                ? (g.severity >= 3 ? theme::BAD : g.severity == 2 ? theme::WARN
-                    : g.severity == 1 ? theme::ACCENT : theme::TEXT_MUTED)
-                : styleOf(*g.type).color;
-            widgets::fill({ x, wave.y, 1, cy - size / 2 - wave.y }, alpha(tone, 0.4f));
+            const float left = lane.x + g.bin * bin;
             if (g.count == 1) {
+                const float x = std::floor(std::clamp(g.x, left + size / 2, left + bin - size / 2));
+                widgets::fill({ x, wave.y, 1, cy - size / 2 - wave.y }, alpha(styleOf(*g.type).color, 0.4f));
                 drawEventMarker(x, cy, size, *g.type);
                 continue;
             }
-            const float d = std::min(lane.h, m.font[(int)theme::Font::Meta] * 1.2f);
-            kit::dot(x, cy, d / 2, tone);
-            widgets::text({ x - d, cy - d / 2, 2 * d, d }, theme::Font::Meta, theme::ACCENT_INK,
-                g.count > 9 ? "9+" : std::to_string(g.count), widgets::Align::Center);
+            const uint32_t tone = g.severity >= 3 ? theme::BAD : g.severity == 2 ? theme::WARN
+                : g.severity == 1 ? theme::ACCENT : theme::TEXT_MUTED;
+            const float h = std::min(lane.h, std::floor(m.font[(int)theme::Font::Meta] * 1.2f));
+            const Rect pill{ left + 1, cy - h / 2, bin - 2, h };
+            widgets::fill(pill, tone, h / 2);
+            kit::textFit(kit::inset(pill, 2, 0), theme::Font::Meta, theme::ACCENT_INK,
+                g.count > 99 ? "99+" : std::to_string(g.count));
         }
     }
 

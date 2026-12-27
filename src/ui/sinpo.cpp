@@ -96,7 +96,7 @@ public:
         y += title + meta + arrow + box + arrow + 3 * m.space[1] + m.space[1];
         const std::string text = value[column]
             ? std::string(SUBJECT[column]) + " " + std::to_string(*value[column]) + " = " + meaning(column, *value[column])
-            : std::string(SUBJECT[column]) + ": não informado";
+            : std::string(SUBJECT[column]) + ": sem nota";
         widgets::text({ area.x, y, area.w, body }, theme::Font::Body, theme::TEXT, text, widgets::Align::Center);
         y += body;
         widgets::text({ area.x, y, area.w, combined }, theme::Font::Title, theme::USER, "SINPO " + sinpoText(value),
@@ -105,7 +105,7 @@ public:
 
     std::vector<Hint> hints() const override {
         return { { Action::Left, "Campo" }, { Action::Up, "Nota" }, { Action::Filter, "Limpar" },
-            { Action::Confirm, "Concluir" } };
+            { Action::Confirm, "Concluir" }, { Action::Back, "Voltar" } };
     }
 
 private:

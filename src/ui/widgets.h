@@ -23,13 +23,15 @@ enum class Chip { Neutral, Warning, Recording, Error, User };
 float chip(float x, float y, const std::string& value, Chip kind); // devolve a largura
 void keyGlyph(const Rect& rect, Button button, const DeviceProfile& profile);
 // Linha de menu: rotulo, valor, setas se ajustavel, ">" se abre algo.
-void menuRow(const Rect& rect, const std::string& label, const std::string& value, bool focused, bool adjustable, bool opens, bool enabled = true);
+void menuRow(const Rect& rect, const std::string& label, const std::string& value, bool focused, bool adjustable, bool opens, bool enabled = true,
+    bool danger = false);
 void panel(const Rect& rect, const std::string& title, bool focused);
 void frequency(const Rect& rect, Opt<double> hz, bool hero);
 void stars(const Rect& rect, Opt<int> rating);
 void progress(const Rect& rect, float fraction);
 void scrollbar(const Rect& rect, size_t first, size_t visible, size_t total);
-void message(const Rect& rect, const std::string& title, const std::string& body);
+enum class Icon { Info, Folder, Funnel, Warn };
+void message(const Rect& rect, const std::string& title, const std::string& body, Icon kind = Icon::Info);
 
 // Lista virtualizada: selecao, rolagem e paginas; quem usa desenha so
 // [first, first + visible).

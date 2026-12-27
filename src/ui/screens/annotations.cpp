@@ -13,8 +13,8 @@ namespace radiolog {
 
 namespace {
 
-enum Field { Station, Country, Language, SinpoField, Rating, Tags, Comments, FIELD_COUNT };
-const char* const LABELS[FIELD_COUNT] = { "Emissora", "País", "Idioma", "SINPO", "Avaliação", "Etiquetas",
+enum Field { Rating, Station, Country, Language, SinpoField, Tags, Comments, FIELD_COUNT };
+const char* const LABELS[FIELD_COUNT] = { "Avaliação", "Emissora", "País", "Idioma", "SINPO", "Etiquetas",
     "Comentário" };
 
 struct Original {
@@ -67,7 +67,9 @@ public:
             if (event.phase != Phase::Release && field == Rating) {
                 Annotation a = read(*item);
                 const int now = a.rating.value_or(0);
-                const int next = std::clamp(now + (event.action == Action::Right ? 1 : -1), 0, 5);
+                // Sem nota, esquerda ja comeca do topo.
+                const int next = !a.rating && event.action == Action::Left
+                    ? 5 : std::clamp(now + (event.action == Action::Right ? 1 : -1), 0, 5);
                 a.rating = next ? Opt<int>(next) : Opt<int>();
                 if (next != now) { write(a); }
             }
@@ -133,9 +135,13 @@ public:
             inner.w -= context.w + m.gap;
         }
         else if (profile == UiProfile::FullHd) {
-            context = { inner.x + 880 + m.gap, inner.y, 500, inner.h };
-            session = { context.x + context.w + m.gap, inner.y, inner.x + inner.w - (context.x + context.w + m.gap),
-                inner.h };
+            // Sem outras partes, o painel de sessao sai e o registro ganha a largura.
+            const bool parted = otherParts(*item);
+            context = { inner.x + 880 + m.gap, inner.y, parted ? 500 : inner.w - 880 - m.gap, inner.h };
+            if (parted) {
+                session = { context.x + context.w + m.gap, inner.y,
+                    inner.x + inner.w - (context.x + context.w + m.gap), inner.h };
+            }
             inner.w = 880;
         }
         drawForm(inner, *item);
@@ -348,6 +354,12 @@ private:
         return out;
     }
 
+    bool otherParts(const RecordingSummary& item) const {
+        if (item.sessionId.empty()) { return false; }
+        return std::count_if(app.view->items.begin(), app.view->items.end(),
+                   [&](const RecordingSummary& other) { return other.sessionId == item.sessionId; }) > 1;
+    }
+
     void drawForm(Rect area, const RecordingSummary& item) {
         const theme::Metrics& m = kit::metrics();
         const std::string& error = kit::annotationError();
@@ -356,17 +368,62 @@ private:
         const Annotation a = read(item);
         const Rect note = kit::takeBottom(area, widgets::lineHeight(theme::Font::Meta) + m.space[1]);
         const float gap = m.space[0];
-        const float step = m.rowMenu + gap;
-        visible = std::max<size_t>(1, (size_t)((area.h + gap) / step));
-        list.clamp(total, visible);
-        const float width = area.w - (total > visible ? m.scrollbar + m.space[1] : 0);
         const float labelW = widgets::textWidth(theme::Font::Body, "Comentário") + m.space[3] * 2;
+        // Colunas [ponto][seta][valor][seta de abrir], iguais em todas as linhas.
+        const float small = std::floor(m.font[(int)theme::Font::Meta] * 0.6f);
+        const float indent = m.space[3] + small + m.space[2];
+        const float arrow = small;
+        const float textW = area.w - m.scrollbar - m.space[1] - 2 * m.space[2] - labelW - indent - arrow - m.space[2];
+        const float lineH = widgets::lineHeight(theme::Font::Body);
+        const bool compact = kit::profile() == UiProfile::Compact;
+
+        // Etiquetas e comentario crescem ate o limite; no compacto, so em foco.
+        std::vector<std::vector<std::string>> texts(total);
+        std::vector<float> heights(total, m.rowMenu);
+        for (size_t i = 0; i < total; i++) {
+            const int field = (int)i - (failed ? 1 : 0);
+            if (field != Tags && field != Comments) { continue; }
+            if (compact && i != list.selected) { continue; }
+            const size_t most = field == Tags ? 2 : compact ? 3 : 6;
+            std::vector<std::string> lines = kit::wrap(value(a, field), theme::Font::Body, textW);
+            if (lines.size() > most) {
+                lines[most - 1] += " " + lines[most];
+                lines.resize(most);
+            }
+            if (lines.size() > 1) { heights[i] += (lines.size() - 1) * lineH; }
+            texts[i] = std::move(lines);
+        }
+
+        // Rola o bastante para a linha em foco caber inteira.
+        list.selected = std::min(list.selected, total - 1);
+        list.first = std::min(list.first, list.selected);
+        float used = -gap;
+        for (size_t i = list.first; i <= list.selected; i++) { used += heights[i] + gap; }
+        while (used > area.h && list.first < list.selected) { used -= heights[list.first++] + gap; }
+        float fill = -gap;
+        for (size_t i = list.first; i < total; i++) { fill += heights[i] + gap; }
+        while (list.first > 0 && fill + heights[list.first - 1] + gap <= area.h) {
+            fill += heights[--list.first] + gap;
+        }
+        size_t shown = 0;
+        float bottom = -gap;
+        for (size_t i = list.first; i < total && bottom + heights[i] + gap <= area.h + 0.5f; i++) {
+            bottom += heights[i] + gap;
+            shown++;
+        }
+        visible = std::max<size_t>(1, shown);
+        const float width = area.w - (total > visible ? m.scrollbar + m.space[1] : 0);
+        float y = area.y;
         for (size_t i = list.first; i < total && i < list.first + visible; i++) {
-            const Rect row{ area.x, area.y + (i - list.first) * step, width, m.rowMenu };
+            const Rect row{ area.x, y, width, heights[i] };
+            y += heights[i] + gap;
             const bool focus = i == list.selected;
             const int field = (int)i - (failed ? 1 : 0);
             widgets::row(row, false, focus);
             Rect inner = kit::inset(row, m.space[2], 0);
+            // Rotulo, ponto e setas ficam na altura da primeira linha.
+            const float rowH = inner.h;
+            inner.h = m.rowMenu;
             if (field < 0) {
                 widgets::fill(kit::inset(row, m.space[1], m.space[1]), theme::REC, m.radiusSm);
                 widgets::text(kit::inset(row, m.space[3], 0), theme::Font::Body, 0xFFFFFFFF,
@@ -377,41 +434,42 @@ private:
                 focus ? theme::TEXT : theme::TEXT_MUTED, LABELS[field]);
             Rect val{ inner.x + labelW, inner.y, inner.w - labelW, inner.h };
             const uint32_t muted = focus ? theme::TEXT_ON_FOCUS : theme::TEXT_MUTED;
+            const float cy = val.y + val.h / 2;
+            const float x = val.x + indent;
             if (field == Rating) {
-                const float s = std::floor(m.font[(int)theme::Font::Meta] * 0.6f);
-                const float cy = val.y + val.h / 2;
-                if (focus) { kit::triangle({ val.x, cy - s / 2, s, s }, kit::Dir::Left, muted); }
-                const float x = val.x + s + m.space[2];
-                const float starsW = starsWidth();
-                if (a.rating) {
-                    widgets::stars({ x, val.y, starsW, val.h }, a.rating);
-                    kit::userDot(x + starsW + m.space[2], cy);
-                }
+                if (a.rating) { kit::userDot(val.x, cy); }
+                if (focus) { kit::triangle({ x - m.space[2] - small, cy - small / 2, small, small }, kit::Dir::Left, muted); }
+                float end = x + starsWidth();
+                if (a.rating) { widgets::stars({ x, val.y, starsWidth(), val.h }, a.rating); }
                 else {
-                    widgets::text({ x, val.y, val.x + val.w - x, val.h }, theme::Font::Body, muted, TEXT_UNAVAILABLE);
+                    end = x + widgets::text({ x, val.y, val.x + val.w - x, val.h }, theme::Font::Body, muted,
+                        "Adicionar");
                 }
                 if (focus) {
-                    const float right = x + std::max(starsW, widgets::textWidth(theme::Font::Body, TEXT_UNAVAILABLE))
-                        + m.space[3] + m.space[1];
-                    kit::triangle({ right, cy - s / 2, s, s }, kit::Dir::Right, muted);
+                    kit::triangle({ end + m.space[2], cy - small / 2, small, small }, kit::Dir::Right, muted);
                 }
                 continue;
             }
             // Seta de "abre".
-            const float arrow = std::floor(m.font[(int)theme::Font::Meta] * 0.6f);
-            const float cx = val.x + val.w - arrow / 2, cy = val.y + val.h / 2;
+            const float cx = val.x + val.w - arrow / 2;
             kit::line(cx - arrow / 4, cy - arrow / 2, cx + arrow / 4, cy, muted, 2.0f);
             kit::line(cx + arrow / 4, cy, cx - arrow / 4, cy + arrow / 2, muted, 2.0f);
             val.w -= arrow + m.space[2];
             const std::string text = value(a, field);
+            const float room = val.x + val.w - x;
             if (text.empty()) {
-                widgets::text(val, theme::Font::Body, muted, TEXT_UNAVAILABLE);
+                widgets::text({ x, val.y, room, val.h }, theme::Font::Body, muted, "Adicionar");
+                continue;
             }
-            else {
-                kit::userDot(val.x, cy);
-                val.x += m.space[3];
-                val.w -= m.space[3];
-                widgets::text(val, theme::Font::Body, theme::TEXT, text);
+            kit::userDot(val.x, cy);
+            if (texts[i].size() < 2 || rowH <= m.rowMenu) {
+                widgets::text({ x, val.y, room, val.h }, theme::Font::Body, theme::TEXT, text);
+                continue;
+            }
+            float lineY = val.y + (m.rowMenu - lineH) / 2;
+            for (const std::string& line : texts[i]) {
+                widgets::text({ x, lineY, room, lineH }, theme::Font::Body, theme::TEXT, line);
+                lineY += lineH;
             }
         }
         widgets::scrollbar(area, list.first, visible, total);

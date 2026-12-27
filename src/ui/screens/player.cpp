@@ -229,7 +229,7 @@ public:
 
         Rect notes{};
         if (profile == UiProfile::FullHd) {
-            notes = kit::takeBottom(side, 340);
+            notes = kit::takeBottom(side, 430);
             kit::takeBottom(side, m.gap);
         }
         const EventData& events = *data->events;
@@ -761,8 +761,13 @@ private:
         Rect inner = kit::panelContent(rect, "Anotações");
         const Opt<Annotation> notes = app.annotations.get(item.recordingId);
         if (!notes || notes->empty()) {
-            widgets::text(kit::takeTop(inner, widgets::lineHeight(theme::Font::Meta)), theme::Font::Meta,
-                theme::TEXT_MUTED, "Sem anotações. Y para anotar.");
+            const Rect line = kit::takeTop(inner, widgets::lineHeight(theme::Font::Meta) + m.space[0]);
+            const float used = widgets::text(line, theme::Font::Meta, theme::TEXT_MUTED, "Sem anotações.");
+            const Button button = buttonFor(kit::controls(), Action::Annotate);
+            const float key = kit::keyWidth(button), x = line.x + used + m.space[2];
+            widgets::keyGlyph({ x, line.y, key, line.h }, button, kit::deviceProfile());
+            widgets::text({ x + key + m.space[0], line.y, line.x + line.w - x - key, line.h }, theme::Font::Meta,
+                theme::TEXT_MUTED, "Anotar");
             return;
         }
         const float line = widgets::lineHeight(theme::Font::Meta) + m.space[0];
@@ -773,13 +778,14 @@ private:
             widgets::text({ r.x + r.w * 0.3f, r.y, r.w * 0.7f, r.h }, theme::Font::Meta, theme::TEXT, value);
         };
         row("Emissora", notes->station.value_or(""));
-        row("País", notes->country.value_or(""));
-        row("Idioma", notes->language.value_or(""));
+        const std::string country = notes->country.value_or(""), language = notes->language.value_or("");
+        row(country.empty() ? "Idioma" : language.empty() ? "País" : "Origem",
+            country + (country.empty() || language.empty() ? "" : " · ") + language);
         row("SINPO", hasSinpo(notes->sinpo) ? sinpoText(notes->sinpo) : std::string());
         row("Etiquetas", joinTags(notes->tags));
         if (notes->comments && inner.h >= widgets::lineHeight(theme::Font::Meta)) {
             kit::paragraph(inner, theme::Font::Meta, theme::TEXT, *notes->comments,
-                (int)(inner.h / widgets::lineHeight(theme::Font::Meta)));
+                std::min(3, (int)(inner.h / widgets::lineHeight(theme::Font::Meta))));
         }
     }
 

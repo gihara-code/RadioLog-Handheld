@@ -222,7 +222,7 @@ void keyGlyph(const Rect& rect, Button button, const DeviceProfile& profile) {
 }
 
 void menuRow(const Rect& rect, const std::string& label, const std::string& value, bool focused, bool adjustable,
-    bool opens, bool enabled) {
+    bool opens, bool enabled, bool danger) {
     row(rect, false, focused);
     const float pad = m().space[2], arrow = snap(sizeOf(theme::Font::Meta) * 0.6f), gap = m().space[1];
     Rect inner = kit::inset(rect, pad, 0);
@@ -251,7 +251,7 @@ void menuRow(const Rect& rect, const std::string& label, const std::string& valu
         }
     }
     text({ inner.x, inner.y, inner.w - (used > 0 ? used + pad : 0), inner.h }, theme::Font::Body,
-        enabled ? theme::TEXT : muted, label);
+        !enabled ? muted : danger && !focused ? theme::BAD : theme::TEXT, label);
 }
 
 void panel(const Rect& rect, const std::string& title, bool focused) {
@@ -293,14 +293,30 @@ void scrollbar(const Rect& rect, size_t first, size_t visible, size_t total) {
     fill({ rect.x + rect.w - w, y, w, h }, theme::WAVE_IDLE, w / 2);
 }
 
-void message(const Rect& rect, const std::string& title, const std::string& body) {
+void message(const Rect& rect, const std::string& title, const std::string& body, Icon kind) {
     const float icon = pick(48, 58, 86), gap = m().space[3];
     const float titleH = lineHeight(theme::Font::Title), bodyH = 2 * lineHeight(theme::Font::Body);
     float y = rect.y + std::max(0.0f, (rect.h - icon - titleH - bodyH - 2 * gap) / 2);
     const float cx = rect.x + rect.w / 2, cy = y + icon / 2;
-    canvas()->AddCircle(point(cx, cy), icon / 2, rgba(theme::WAVE_IDLE), 0, 2.0f);
-    fill({ cx - icon / 24, cy - icon * 0.24f, icon / 12, icon * 0.3f }, theme::WAVE_IDLE);
-    kit::dot(cx, cy + icon * 0.2f, icon / 18, theme::WAVE_IDLE);
+    const uint32_t ink = kind == Icon::Warn ? theme::WARN : theme::WAVE_IDLE;
+    const float r = icon / 2;
+    if (kind == Icon::Folder) {
+        kit::stroke({ cx - r, cy - r * 0.45f, icon, r * 1.25f }, ink, m().radiusSm, 2.0f);
+        fill({ cx - r, cy - r * 0.75f, icon * 0.42f, r * 0.3f }, ink, m().radiusSm);
+    }
+    else if (kind == Icon::Funnel) {
+        const ImVec2 points[6] = { point(cx - r, cy - r * 0.8f), point(cx + r, cy - r * 0.8f),
+            point(cx + r * 0.22f, cy + r * 0.05f), point(cx + r * 0.22f, cy + r * 0.8f),
+            point(cx - r * 0.22f, cy + r * 0.55f), point(cx - r * 0.22f, cy + r * 0.05f) };
+        canvas()->AddPolyline(points, 6, rgba(ink), 2.0f, ImDrawFlags_Closed);
+    }
+    else {
+        canvas()->AddCircle(point(cx, cy), r, rgba(ink), 0, 2.0f);
+        // "!" para problema; "i" para o resto.
+        const bool warn = kind == Icon::Warn;
+        fill({ cx - icon / 24, cy - icon * (warn ? 0.24f : 0.06f), icon / 12, icon * 0.3f }, ink);
+        kit::dot(cx, cy + icon * (warn ? 0.2f : -0.2f), icon / 18, ink);
+    }
     y += icon + gap;
     const Rect wide = kit::inset(rect, m().margin, 0);
     text({ wide.x, y, wide.w, titleH }, theme::Font::Title, theme::TEXT, title, Align::Center);
@@ -565,6 +581,13 @@ void button(const Rect& rect, const std::string& label, bool focused, bool dange
     }
     widgets::text(inset(rect, m().space[1], 0), theme::Font::Body, danger ? 0xFFFFFFFF : theme::TEXT, label,
         widgets::Align::Center);
+}
+
+void textFit(const Rect& rect, theme::Font font, uint32_t color, const std::string& value) {
+    float size = sizeOf(font);
+    const float width = measure(size, value);
+    if (width > rect.w) { size = std::floor(size * rect.w / width); }
+    drawSized(rect, size, color, value, widgets::Align::Center);
 }
 
 float sheetWidth(const Rect& area) { return std::min(area.w, pick(552, 552, 760)); }
