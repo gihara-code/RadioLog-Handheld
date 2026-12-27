@@ -121,8 +121,8 @@ bool undoClear(AppContext& app, const ActionEvent& event) {
     return wanted;
 }
 
-void clearFilters(AppContext& app) {
-    clearedQuery = app.query;
+void clearFilters(AppContext& app, const Query* undoTo) {
+    clearedQuery = undoTo ? *undoTo : app.query;
     clearedAt = std::chrono::steady_clock::now();
     Query next;
     next.sort = app.query.sort;

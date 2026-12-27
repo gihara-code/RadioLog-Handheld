@@ -425,10 +425,11 @@ public:
         }
         if (event.action == Action::Filter) {
             if (clearedRow == row && empty(row)) {
-                clearFilters(app);
+                clearFilters(app, &beforeClear);
                 clearedRow = -1;
             }
             else {
+                beforeClear = app.query;
                 clear(row);
                 clearedRow = row;
                 app.queryChanged();
@@ -640,6 +641,7 @@ private:
     widgets::ListState list;
     size_t visible = 1;
     int clearedRow = -1;
+    Query beforeClear;        // estado antes do primeiro X, para o desfazer de "Limpar tudo"
     Facets facets;
     uint64_t facetGeneration = 0;
 };

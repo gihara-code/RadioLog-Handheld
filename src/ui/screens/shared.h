@@ -32,7 +32,7 @@ bool playable(const RecordingSummary& item);
 bool openPlayer(AppContext& app, const RecordingSummary& item);
 void openAnnotations(AppContext& app, const RecordingSummary& item);
 void openFilters(AppContext& app);
-void clearFilters(AppContext& app);
+void clearFilters(AppContext& app, const Query* undoTo = nullptr);
 
 // Chip de estado; "" se a gravacao esta completa e sem problema.
 std::string stateChip(const RecordingSummary& item, widgets::Chip& kind);
