@@ -304,6 +304,13 @@ public:
         pendingShots.clear();
         SDL_GL_SwapWindow(window);
         frames++;
+        // Medicao (docs/benchmarks.md): instante em que o quadro foi entregue.
+        static const bool timing = std::getenv("RADIOLOG_TIMING") != nullptr;
+        if (timing) {
+            timespec t{};
+            clock_gettime(CLOCK_MONOTONIC, &t);
+            std::fprintf(stderr, "t frame %.4f\n", t.tv_sec + t.tv_nsec / 1e9);
+        }
     }
 
     Status screenshot(const std::string& pngPath) override {
