@@ -192,3 +192,15 @@ Continuam **não testados**, e portanto apenas previstos: suspensão e retomada 
 | Capturas das telas (`RADIOLOG_SCRIPT`) | 26 refeitas |
 | Gravações reais (nome, tamanho, mtime, sha256 de 61 arquivos) antes e depois | inalteradas |
 | Suspensão e retomada; botões físicos e som por audição | **não testados** |
+
+## 0.1.1 no RG35XX H e no X55 (2026-12-27)
+
+| Item | RG35XX H | Powkiddy X55 |
+|---|---|---|
+| ROCKNIX / kernel | 20261101 / 7.2.0 | 20261201 / 7.3.5 |
+| Instalação | atualização da 0.1.0 | primeira instalação |
+| Abrir (por SSH), capturar Configurações, sair | passou (640x480) | passou (1280x720, perfil "X55") |
+| Pasta detectada do SDR++ | passou | passou |
+| Gravações antes e depois | inalteradas | inalteradas |
+
+No X55 o InputPlumber expõe os controles próprios como um "DualSense" virtual, que o app reconheceu como GameController; o mapeamento dos botões físicos não foi testado. No X55 não se testou reprodução, som, abertura pelo menu Ports nem suspensão.

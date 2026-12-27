@@ -1,7 +1,7 @@
 # Estado do projeto
 
 ## Versão 0.1.1 (2026-12-27)
-Detecção automática da pasta de gravações do SDR++. Host 22/22, ASan+UBSan 22/22, cross aarch64 aprovado. **Não instalada nem testada em aparelho.**
+Detecção automática da pasta de gravações do SDR++. Host 22/22, ASan+UBSan 22/22, cross aarch64 aprovado. Instalada no RG35XX H e no X55; nos dois a pasta foi detectada (`device-testing.md`).
 
 ## Versão 0.1.0 (2026-12-26)
 Entregue. Relatório: [RELEASE-v0.1.0.md](RELEASE-v0.1.0.md).
@@ -11,7 +11,7 @@ Entregue. Relatório: [RELEASE-v0.1.0.md](RELEASE-v0.1.0.md).
 - Host 21/21, ASan+UBSan 21/21, cross aarch64 aprovado no `check-binary.sh` (GLIBC_2.27).
 
 ## Pendências
-- Não testado em aparelho: suspensão/retomada, R36S, X55, Air X, tamanhos Wide e Full HD, cartão FAT/exFAT.
+- Não testado em aparelho: suspensão/retomada, R36S, Air X, botões, som e reprodução no X55, tamanho Full HD, cartão FAT/exFAT.
 - Sem teste automático na UI: fila do Player e troca de pasta.
 - Som não conferido por audição; bateria e temperatura não medidas.
 - Um engasgo de 367 ms numa reindexação de 5001 itens, não repetido (`docs/benchmarks.md`).
