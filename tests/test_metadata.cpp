@@ -232,7 +232,7 @@ TEST_CASE("detalhes: secoes, unidades e todos os campos do CSV") {
     CHECK(d.events[0].type == "rds_change");
     CHECK(d.events[1].positionS == 1.5);
     CHECK(d.events[1].utcMs.has_value());
-    CHECK(eventDescription(d.events[1]) == "99.700 → 99.900 MHz");
+    CHECK(eventDescription(d.events[1]) == "99.700 » 99.900 MHz");
     CHECK(d.events[2].type == "evento_futuro");
     REQUIRE(d.events[2].fields.size() == 1);
     CHECK(d.events[2].fields[0] == std::make_pair(std::string("extra"), std::string("mantido")));

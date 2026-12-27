@@ -64,11 +64,6 @@ std::vector<std::string> wrap(const std::string& value, theme::Font font, float 
     return lines;
 }
 
-std::string displayable(std::string value) {
-    for (size_t at = 0; (at = value.find("\xE2\x86\x92", at)) != std::string::npos;) { value.replace(at, 3, "»"); }
-    return value;
-}
-
 enum class Mark { Diamond, Square, Circle, Down, Up, Cross, Ring };
 
 Mark markOf(const std::string& type, uint32_t& color) {
@@ -637,7 +632,7 @@ void DetailsView::drawBody(const Rect& rect, Section section, Cursor& cursor, bo
             const float textX = x + mark + m.space[1];
             widgets::text({ textX, top.y, top.x + top.w - textX, top.h }, theme::Font::Meta, theme::TEXT,
                 eventTitle(event));
-            widgets::text(inner, theme::Font::Meta, muted, displayable(eventDescription(event)));
+            widgets::text(inner, theme::Font::Meta, muted, eventDescription(event));
         }
         else {
             const RecordingSummary& part = *block.part;

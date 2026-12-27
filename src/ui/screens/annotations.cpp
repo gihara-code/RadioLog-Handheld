@@ -385,7 +385,7 @@ private:
                     kit::userDot(x + starsW + m.space[2], cy);
                 }
                 else {
-                    widgets::text({ x, val.y, starsW * 1.4f, val.h }, theme::Font::Body, muted, TEXT_UNAVAILABLE);
+                    widgets::text({ x, val.y, val.x + val.w - x, val.h }, theme::Font::Body, muted, TEXT_UNAVAILABLE);
                 }
                 if (focus) {
                     const float right = x + std::max(starsW, widgets::textWidth(theme::Font::Body, TEXT_UNAVAILABLE))

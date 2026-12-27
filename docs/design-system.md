@@ -274,7 +274,7 @@ O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o 
 | 7.355 MHz (64)                    | Eventos (12)            | 104
 | Rádio Exemplo   ★★★★☆             |>0:00 Início do pedido   | 40
 | WFM · Fora de faixa · data · MP3  | 1:20 Frequência alterada| 32
-| [onda 808 x 240]                  |      7.355 → 7.360 MHz  | 240
+| [onda 808 x 240]                  |      7.355 » 7.360 MHz  | 240
 | [marcadores]                      | 3:02 Sinal perdido      | 32
 | 3:12                     -6:08    | ...                     | 48
 | ▶ Passo 10 s   1,0x   Total 9:20  | Partes: 1 [2] 3         | 48
@@ -639,7 +639,7 @@ Rótulos seguem o contexto: `Pausar`/`Tocar`; dica de ação indisponível some 
 - R1 volta ao evento anterior; se passaram menos de 2 s dele, ao que vem antes. Saltos caem 2 s antes do evento, nunca abaixo de 0. Ao saltar, o rótulo do evento substitui a linha de metadados por 3 s.
 - Trecho entre `signal_lost` e `signal_recovered`: onda com 45 % de opacidade. Sem recuperação: até o fim.
 - `events_truncated`: aviso no fim da lista, "Só os primeiros 500 eventos foram registrados".
-- Lista de eventos: hora relativa, nome pt-BR e detalhe (`7.355 → 7.360 MHz`; `SNR 2,1 dB`).
+- Lista de eventos: hora relativa, nome pt-BR e detalhe (`7.355 » 7.360 MHz`; `SNR 2,1 dB`).
 
 ## 8. Textos traduzidos
 

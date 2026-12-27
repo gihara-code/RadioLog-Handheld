@@ -14,9 +14,7 @@ std::string playerEventTitle(const RecordingEvent& event) {
 
 std::string playerEventDetail(const RecordingEvent& event) {
     if (event.type == "preroll_request") { return {}; }
-    std::string out = eventDescription(event);
-    for (size_t at; (at = out.find("\xE2\x86\x92")) != std::string::npos;) { out.replace(at, 3, "\xC2\xBB"); }
-    return out;
+    return eventDescription(event);
 }
 
 double eventLanding(const RecordingEvent& event) { return std::max(0.0, event.positionS - 2.0); }

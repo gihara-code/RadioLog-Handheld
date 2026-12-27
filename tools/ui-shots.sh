@@ -40,7 +40,8 @@ for size in 640x480 1280x720 1920x1080; do
         rm -rf "$tmp/rec" "$tmp/data" "$tmp/cache"
         cp -R tests/fixtures/library "$tmp/rec"
         mkdir -p "$tmp/data" "$tmp/cache"
-        printf '{"recordings_folder":"%s"}\n' "$tmp/rec" >"$tmp/data/settings.json"
+        # "controls" preenchido: o PC e um aparelho desconhecido e abriria o assistente A/X.
+        printf '{"recordings_folder":"%s","controls":"{}"}\n' "$tmp/rec" >"$tmp/data/settings.json"
         png=$out/$size/$name.png
         rm -f "$png"
         SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy RADIOLOG_WINDOW=$size \

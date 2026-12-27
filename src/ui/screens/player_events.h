@@ -16,7 +16,7 @@ struct EventData {
 };
 
 std::string playerEventTitle(const RecordingEvent& event);
-// Descricao pronta para a Roboto (sem a seta U+2192); "" para o inicio do pedido.
+// Descricao do evento; "" para o inicio do pedido.
 std::string playerEventDetail(const RecordingEvent& event);
 // Ponto de chegada de um salto: 2 s antes do evento.
 double eventLanding(const RecordingEvent& event);

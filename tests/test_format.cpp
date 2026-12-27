@@ -66,18 +66,18 @@ TEST_CASE("rotulos e eventos") {
     CHECK(eventTitle(event("signal_lost", {})) == "Sinal perdido");
     CHECK(eventTitle(event("evento_futuro", {})) == "evento_futuro");
     CHECK(eventTitle(event("", {})) == "Evento");
-    CHECK(eventDescription(event("frequency_change", { { "from_hz", "7355000" }, { "to_hz", "7360000" } })) == "7.355 → 7.360 MHz");
-    CHECK(eventDescription(event("frequency_change", { { "from_hz", "810000" }, { "to_hz", "1000000" } })) == "810 kHz → 1.000 MHz");
-    CHECK(eventDescription(event("frequency_change", { { "to_hz", "7360000" } })) == "Não informado → 7.360 MHz");
+    CHECK(eventDescription(event("frequency_change", { { "from_hz", "7355000" }, { "to_hz", "7360000" } })) == "7.355 » 7.360 MHz");
+    CHECK(eventDescription(event("frequency_change", { { "from_hz", "810000" }, { "to_hz", "1000000" } })) == "810 kHz » 1.000 MHz");
+    CHECK(eventDescription(event("frequency_change", { { "to_hz", "7360000" } })) == "Não informado » 7.360 MHz");
     CHECK(eventDescription(event("signal_lost", { { "snr_db", "2.1" } })) == "SNR 2,1 dB");
     CHECK(eventDescription(event("signal_lost", {})).empty());
-    CHECK(eventDescription(event("mode_change", { { "field", "mode" }, { "from", "WFM" }, { "to", "AM" } })) == "WFM → AM");
-    CHECK(eventDescription(event("bandwidth_change", { { "from", "180000" }, { "to", "12500.0" } })) == "180 kHz → 12,5 kHz");
-    CHECK(eventDescription(event("stereo_change", { { "from", "false" }, { "to", "true" } })) == "desligado → ligado");
-    CHECK(eventDescription(event("gain_change", { { "to", "28.0" } })) == "Não informado → 28 dB");
+    CHECK(eventDescription(event("mode_change", { { "field", "mode" }, { "from", "WFM" }, { "to", "AM" } })) == "WFM » AM");
+    CHECK(eventDescription(event("bandwidth_change", { { "from", "180000" }, { "to", "12500.0" } })) == "180 kHz » 12,5 kHz");
+    CHECK(eventDescription(event("stereo_change", { { "from", "false" }, { "to", "true" } })) == "desligado » ligado");
+    CHECK(eventDescription(event("gain_change", { { "to", "28.0" } })) == "Não informado » 28 dB");
     CHECK(eventDescription(event("rds_change", { { "pi", "F0F0" }, { "ps", "SINTETIC" } })) == "SINTETIC · PI F0F0");
     CHECK(eventDescription(event("overload", { { "dropped_samples", "12" } })) == "12 amostras perdidas");
-    CHECK(eventDescription(event("audio_sample_rate_change", { { "from_hz", "48000" }, { "to_hz", "44100" } })) == "48000 → 44100 Hz");
+    CHECK(eventDescription(event("audio_sample_rate_change", { { "from_hz", "48000" }, { "to_hz", "44100" } })) == "48000 » 44100 Hz");
     CHECK(eventDescription(event("novo", { { "x", "1" } })) == "x 1");
 }
 

@@ -4,12 +4,14 @@
 #include "core/format.h"
 #include "ui/fonts_imgui.h"
 #include "ui/kit.h"
+#include "ui/screens/settings_parts.h"
 #include "ui/widgets_frame.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <map>
 #include <sys/stat.h>
@@ -205,6 +207,7 @@ void App::toast(const std::string& text, bool isError) {
 
 void App::queryChanged() {
     AppContext& app = *context;
+    const int64_t started = nowMs();
     app.view = catalog->snapshot();
     seenCatalog = app.view->generation;
     seenAnnotations = annotations->generation();
@@ -213,6 +216,9 @@ void App::queryChanged() {
         settings.sort = app.query.sort;
         settings.sortDescending = app.query.descending;
         saveSettings();
+    }
+    if (std::getenv("RADIOLOG_TIMING")) {
+        std::fprintf(stderr, "t query %lld ms %zu\n", (long long)(nowMs() - started), app.results.size());
     }
     dirty = true;
 }
@@ -271,6 +277,9 @@ void App::requestScan() {
         [this, recovered] {
             if (!*recovered) { toast(recovered->message, true); }
             const CatalogPtr now = catalog->snapshot();
+            if (std::getenv("RADIOLOG_TIMING")) {
+                std::fprintf(stderr, "t scan %.4f %zu\n", nowMs() / 1000.0, now->items.size());
+            }
             if (problemsReported || !now->complete) { return; }
             int problems = 0;
             for (const RecordingSummary& item : now->items) {
@@ -793,6 +802,8 @@ int App::run(const AppOptions& options) {
     if (!notes) { toast(notes.message, true); }
     else if (invalidLines) { toast("Anotações: " + std::to_string(invalidLines) + " linhas ignoradas", true); }
     requestScan();
+    // Aparelho desconhecido e nada escolhido ainda: descobrir A/B e X/Y.
+    if (detected.empty() && settings.controlsJson.empty()) { openOverlay(createButtonWizard(*context)); }
 
     bool visible = true;
     while (!quit) {
@@ -818,6 +829,16 @@ int App::run(const AppOptions& options) {
 
         const PumpResult pumped = platform->pump(timeout);
         const int64_t now = nowMs();
+        // Medicao (docs/benchmarks.md): voltas lentas da thread principal.
+        struct Slow {
+            int64_t from;
+            ~Slow() {
+                const int64_t spent = nowMs() - from;
+                if (spent > 40 && std::getenv("RADIOLOG_TIMING")) {
+                    std::fprintf(stderr, "t lento %lld ms\n", (long long)spent);
+                }
+            }
+        } slow{ now };
         if (pumped.quit) { break; }
         visible = pumped.visible;
         if (pumped.resized) { dirty = urgent = true; }
@@ -853,7 +874,10 @@ int App::run(const AppOptions& options) {
         const bool alternateHeld = alternate != Button::None && held[(size_t)alternate];
         if (!alternateHeld) { alternateSince = 0; }
         else if (!alternateSince) { alternateSince = now; }
-        const bool showCombos = alternateSince && now - alternateSince >= ALTERNATE_HINT_MS;
+        // Telas que recusam os combos (teclado, exclusao, teste) nao os anunciam.
+        ShellScreen* shell = dynamic_cast<ShellScreen*>(&top());
+        const bool showCombos = alternateSince && now - alternateSince >= ALTERNATE_HINT_MS
+            && (!shell || shell->allowsGlobalCombos());
         if (showCombos != combosShown) {
             combosShown = showCombos;
             dirty = urgent = true;

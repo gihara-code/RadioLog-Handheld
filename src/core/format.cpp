@@ -291,16 +291,16 @@ std::string eventDescription(const RecordingEvent& event) {
         if (!from && !to) { return ""; }
         if (from && to) {
             FrequencyText a = formatFrequency(*from), b = formatFrequency(*to);
-            if (a.unit == b.unit) { return a.value + a.extraHz + " → " + b.value + b.extraHz + " " + b.unit; }
+            if (a.unit == b.unit) { return a.value + a.extraHz + " » " + b.value + b.extraHz + " " + b.unit; }
         }
-        return (from ? frequencyWithUnit(*from) : std::string(TEXT_UNAVAILABLE)) + " → "
+        return (from ? frequencyWithUnit(*from) : std::string(TEXT_UNAVAILABLE)) + " » "
             + (to ? frequencyWithUnit(*to) : std::string(TEXT_UNAVAILABLE));
     }
     if (type == "audio_sample_rate_change") {
         const std::string* from = eventField(event, "from_hz");
         const std::string* to = eventField(event, "to_hz");
         if (!from && !to) { return ""; }
-        return (from ? *from : std::string(TEXT_UNAVAILABLE)) + " → " + (to ? *to : std::string(TEXT_UNAVAILABLE)) + " Hz";
+        return (from ? *from : std::string(TEXT_UNAVAILABLE)) + " » " + (to ? *to : std::string(TEXT_UNAVAILABLE)) + " Hz";
     }
     if (type == "signal_lost" || type == "signal_recovered") {
         Opt<double> snr = toNumber(eventField(event, "snr_db"));
@@ -319,7 +319,7 @@ std::string eventDescription(const RecordingEvent& event) {
     }
     const std::string* from = eventField(event, "from");
     const std::string* to = eventField(event, "to");
-    if (from || to) { return changeValue(type, from) + " → " + changeValue(type, to); }
+    if (from || to) { return changeValue(type, from) + " » " + changeValue(type, to); }
     // Tipo desconhecido: mostra o que veio.
     std::string out;
     for (const auto& field : event.fields) {
