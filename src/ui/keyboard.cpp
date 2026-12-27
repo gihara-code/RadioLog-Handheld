@@ -13,6 +13,7 @@ namespace radiolog {
 namespace {
 
 constexpr int COLUMNS = 10, ROWS = 4;
+constexpr int CLEAR_HOLD_MS = 800;
 
 const char* const PAGES[3][ROWS] = {
     { "1 2 3 4 5 6 7 8 9 0", "q w e r t y u i o p", "a s d f g h j k l ç", "z x c v b n m , . -" },
@@ -143,8 +144,13 @@ public:
                 }
                 else { insert(keyAt(row, column)); }
                 break;
-            case Action::Filter:        // apagar
-                if (cursor > 0) {
+            case Action::Filter:        // apagar; segurado 0,8 s limpa tudo
+                if (!press && event.heldMs >= CLEAR_HOLD_MS) {
+                    text.clear();
+                    cursor = 0;
+                    autoShift();
+                }
+                else if (cursor > 0) {
                     const size_t from = previousChar(text, cursor);
                     text.erase(from, cursor - from);
                     cursor = from;
@@ -200,7 +206,8 @@ public:
         const float keysH = ROWS * keyH + (ROWS - 1) * gap;
         const float captionH = widgets::lineHeight(theme::Font::Meta);
         const bool hasChips = !words_.empty();
-        const float height = captionH + fieldH + (hasChips ? chipsH : m.space[2]) + keysH;
+        const float legendH = m.chip + m.space[2];
+        const float height = captionH + fieldH + (hasChips ? chipsH : m.space[2]) + keysH + legendH;
         float y = std::floor(area.y + std::max(0.0f, (area.h - height) / 2));
 
         widgets::text({ left, y, width * 0.75f, captionH }, theme::Font::Meta, theme::TEXT_MUTED, title_);
@@ -230,9 +237,13 @@ public:
                     widgets::Align::Center);
                 x += w + gap;
             }
+            if (matches.empty()) {
+                widgets::text({ left, cy, width, m.chip }, theme::Font::Meta, theme::TEXT_MUTED, "Sem sugestões");
+            }
             y += chipsH;
         }
         else { y += m.space[2]; }
+        drawLegend({ left, y + keysH + m.space[2], width, m.chip });
 
         for (int r = 0; r < ROWS; r++) {
             for (int c = 0; c < COLUMNS; c++) {
@@ -259,11 +270,41 @@ public:
         if (asking) {
             return { { Action::Left, "Escolher" }, { Action::Confirm, "Confirmar" }, { Action::Back, "Continuar" } };
         }
-        return { { Action::Filter, "Apagar" }, { Action::Annotate, "Espaço" },
-            { Action::SectionPrevious, "Aa / áé" }, { Action::Menu, "OK" }, { Action::Back, "Cancelar" } };
+        return { { Action::Filter, "Apagar (segure: tudo)" }, { Action::Annotate, "Espaço" },
+            { Action::Menu, "OK" }, { Action::Back, "Cancelar" } };
     }
 
 private:
+    // O que fazem os botoes de cima; a pagina de acentos ou simbolos em destaque.
+    void drawLegend(const Rect& rect) const {
+        const theme::Metrics& m = kit::metrics();
+        struct Item {
+            std::vector<Action> keys;
+            const char* text;
+            bool active;
+        };
+        const Item items[] = { { { Action::SectionPrevious }, "Aa", shift != 0 },
+            { { Action::SectionNext }, "áé #?", page != 0 }, { { Action::Alternate }, "acento", false },
+            { { Action::Previous, Action::Next }, "cursor", false } };
+        auto keyWidth = [&](Action action) { return kit::keyWidth(buttonFor(kit::controls(), action)); };
+        float total = -m.space[3];
+        for (const Item& item : items) {
+            for (Action action : item.keys) { total += keyWidth(action) + m.space[0]; }
+            total += widgets::textWidth(theme::Font::Meta, item.text) + m.space[3];
+        }
+        float x = rect.x + std::max(0.0f, std::floor((rect.w - total) / 2));
+        for (const Item& item : items) {
+            for (Action action : item.keys) {
+                const float w = keyWidth(action);
+                widgets::keyGlyph({ x, rect.y, w, rect.h }, buttonFor(kit::controls(), action), kit::deviceProfile());
+                x += w + m.space[0];
+            }
+            const float w = widgets::textWidth(theme::Font::Meta, item.text);
+            widgets::text({ x, rect.y, w + 1, rect.h }, theme::Font::Meta,
+                item.active ? theme::ACCENT : theme::TEXT_MUTED, item.text);
+            x += w + m.space[3];
+        }
+    }
     std::string keyAt(int r, int c) const {
         const std::vector<std::string> keys = words(PAGES[page][r]);
         if (c >= (int)keys.size()) { return ""; }

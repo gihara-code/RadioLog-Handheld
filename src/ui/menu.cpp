@@ -1,5 +1,6 @@
 #include "core/csv_export.h"
 #include "core/format.h"
+#include "ui/screens/shared.h"
 #include "ui/kit.h"
 
 #include <algorithm>
@@ -230,9 +231,9 @@ private:
         };
         if (mode == Mode::Export) {
             const size_t total = app.view ? app.view->items.size() : 0;
-            add(Command::ExportAll, "Todas", false).value = std::to_string(total);
+            add(Command::ExportAll, "Todas", false).value = screens::countText(total);
             if (app.query.hasFilters()) {
-                add(Command::ExportFiltered, "Filtradas", false).value = std::to_string(app.results.size());
+                add(Command::ExportFiltered, "Filtradas", false).value = screens::countText(app.results.size());
                 list.selected = 1;
             }
             return;

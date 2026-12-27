@@ -111,3 +111,12 @@ TEST_CASE("listas de paises e idiomas: sem repeticao e em ordem") {
     CHECK(std::count(countryNames().begin(), countryNames().end(), "Brasil") == 1);
     CHECK(std::count(languageNames().begin(), languageNames().end(), "Português") == 1);
 }
+
+TEST_CASE("banda na tela em portugues; desconhecida sai como veio") {
+    CHECK(radiolog::bandName("41m Broadcast") == "41 m Radiodifusão");
+    CHECK(radiolog::bandName("20m Ham Band") == "20 m Radioamador");
+    CHECK(radiolog::bandName("70cm Ham Band") == "70 cm Radioamador");
+    CHECK(radiolog::bandName("Broadcast AM") == "Radiodifusão AM");
+    CHECK(radiolog::bandName("FM") == "FM");
+    CHECK(radiolog::bandName("Banda inventada") == "Banda inventada");
+}

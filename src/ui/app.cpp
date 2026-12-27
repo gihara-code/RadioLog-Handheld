@@ -1,3 +1,4 @@
+#include "ui/screens/shared.h"
 #include "ui/app.h"
 
 #include "core/folder_watch.h"
@@ -512,7 +513,7 @@ void App::drawTopBar(const Rect& bar) {
     };
     if (scanActive) {
         const CatalogPtr view = context->view;
-        add(0, view && !view->complete ? "Indexando \xC2\xB7 " + std::to_string(view->items.size()) : "",
+        add(0, view && !view->complete ? "Indexando \xC2\xB7 " + screens::countText(view->items.size()) : "",
             !view || view->complete);
     }
     // No Player a posicao ja esta na tela.
@@ -581,7 +582,7 @@ void App::drawTopBar(const Rect& bar) {
             case ScreenId::Filters:
                 title = "Filtros";
                 if (context->view && extra.empty()) {
-                    extra = std::to_string(context->results.size()) + " de " + std::to_string(context->view->items.size());
+                    extra = screens::countText(context->results.size()) + " de " + screens::countText(context->view->items.size());
                 }
                 break;
             case ScreenId::Settings: title = "Configurações"; break;

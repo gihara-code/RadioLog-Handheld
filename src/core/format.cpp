@@ -236,6 +236,30 @@ const char* stateLabel(RecordingState state) {
     }
 }
 
+std::string bandName(const std::string& band) {
+    static const char* exact[][2] = {
+        { "Broadcast AM", "Radiodifusão AM" }, { "Broadcast FM", "Radiodifusão FM" },
+        { "Long Wave", "Ondas longas" }, { "Medium Wave", "Ondas médias" }, { "Aviation", "Aviação" },
+        { "Air Band", "Aviação" }, { "Marine", "Marítima" }, { "NO BAND", "Fora de faixa" }
+    };
+    for (const auto& row : exact) {
+        if (band == row[0]) { return row[1]; }
+    }
+    // "41m Broadcast" -> "41 m Radiodifusão".
+    static const char* suffix[][2] = { { " Broadcast", " Radiodifusão" }, { " Ham Band", " Radioamador" } };
+    for (const auto& row : suffix) {
+        const std::string tail = row[0];
+        if (band.size() <= tail.size() || band.compare(band.size() - tail.size(), tail.size(), tail) != 0) { continue; }
+        std::string head = band.substr(0, band.size() - tail.size());
+        const size_t unit = head.find_first_not_of("0123456789.");
+        if (unit != std::string::npos && unit > 0 && (head.substr(unit) == "m" || head.substr(unit) == "cm")) {
+            head.insert(unit, " ");
+        }
+        return head + row[1];
+    }
+    return band;
+}
+
 std::string reasonLabel(const std::string& finalizationReason) {
     static const char* table[][2] = {
         { "user", "Encerrada pelo usuário" },

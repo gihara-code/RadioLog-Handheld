@@ -56,9 +56,7 @@ public:
         const bool failed = !kit::annotationError().empty();
         const size_t total = FIELD_COUNT + (failed ? 1 : 0);
         if (event.action == Action::Up || event.action == Action::Down) {
-            const size_t before = list.selected;
             list.handle(event, total, visible);
-            if (list.selected != before) { undo.reset(); }
             return true;
         }
         if (event.modified) { return false; }
@@ -71,7 +69,10 @@ public:
                 const int next = !a.rating && event.action == Action::Left
                     ? 5 : std::clamp(now + (event.action == Action::Right ? 1 : -1), 0, 5);
                 a.rating = next ? Opt<int>(next) : Opt<int>();
-                if (next != now) { write(a); }
+                if (next != now) {
+                    undo.reset();           // outra edicao encerra o desfazer
+                    write(a);
+                }
             }
             return true;
         }
@@ -103,7 +104,7 @@ public:
         const int field = (int)list.selected - (failed ? 1 : 0);
         if (field < 0) { return { { Action::Confirm, "Tentar de novo" }, { Action::Back, "Voltar" } }; }
         std::vector<Hint> out{ { Action::Confirm, field == Rating ? "Mudar" : "Editar" } };
-        out.push_back({ Action::Filter, undo && undo->field == field ? "Desfazer" : "Limpar" });
+        out.push_back({ Action::Filter, canUndo(*item, field) ? "Desfazer" : "Limpar" });
         out.push_back({ Action::Annotate, "Repetir última" });
         out.push_back({ Action::Back, "Voltar" });
         return out;
@@ -248,8 +249,15 @@ private:
         }
     }
 
+    // Na linha em que se limpou ou copiou, ou em qualquer campo vazio.
+    bool canUndo(const RecordingSummary& item, int field) const {
+        if (!undo) { return false; }
+        const Annotation now = read(item);
+        return undo->field == field || (field == Rating ? !now.rating : value(now, field).empty());
+    }
+
     void clearOrUndo(const RecordingSummary& item, int field) {
-        if (undo && undo->field == field) {
+        if (canUndo(item, field)) {
             const Annotation before = undo->before;
             undo.reset();
             write(before);
@@ -292,7 +300,7 @@ private:
             app.toast("Nada para copiar", Tone::Warn);
             return;
         }
-        undo.reset();
+        undo = Undo{ (int)list.selected - (kit::annotationError().empty() ? 0 : 1), read(item) };
         write(a);
         app.toast("Copiado: " + copied, Tone::Ok);
     }
@@ -496,7 +504,7 @@ private:
         }
         if (item.durationS) { row("Duração", formatDuration(*item.durationS)); }
         row("Modo", item.mode);
-        row("Banda", item.band);
+        row("Banda", item.band ? Opt<std::string>(bandName(*item.band)) : Opt<std::string>());
         row("Memória", item.memoryName);
         row("RDS (PS)", item.stationName);
         row("Radiotexto", original->get("station.rds.radiotext"));

@@ -17,6 +17,9 @@ std::string countLine(const AppContext& app, const std::string& count); // + " Â
 size_t firstPlayable(const AppContext& app);
 float starsWidth();                                     // das cinco estrelas
 std::string whenText(const RecordingSummary& item);     // "26/12/26 12:44" ou ""
+std::string listWhen(const RecordingSummary& item);     // sem o ano corrente
+// X logo apos limpar os filtros os traz de volta; true se consumiu.
+bool undoClear(AppContext& app, const ActionEvent& event);
 std::string querySummary(const Query& query);           // "Data, recentes Â· WFM"
 std::string filterSummary(const Query& query);          // so os filtros
 const char* sortLabel(SortKey key, bool descending);

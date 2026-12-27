@@ -21,6 +21,7 @@ struct Query {
     Opt<int> minRating;             // sem avaliacao nao passa
     bool onlyUnrated = false;
     bool onlyProblems = false;      // qualquer aviso exceto WarnActiveStale
+    bool onlyMultipart = false;     // sessoes com mais de uma parte
     SortKey sort = SortKey::Date;
     bool descending = true;
 

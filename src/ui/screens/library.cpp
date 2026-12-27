@@ -1,6 +1,8 @@
 #include "core/format.h"
 #include "ui/screens/shared.h"
 #include "ui/screens/settings_parts.h"
+#include <chrono>
+#include <ctime>
 #include <unordered_set>
 
 #include <algorithm>
@@ -90,13 +92,45 @@ void openAnnotations(AppContext& app, const RecordingSummary& item) {
 
 void openFilters(AppContext& app) { app.navigate({ ScreenId::Filters, "", "" }); }
 
+namespace {
+
+constexpr auto UNDO_WINDOW = std::chrono::milliseconds(2500);  // o tempo do aviso
+Opt<Query> clearedQuery;
+std::chrono::steady_clock::time_point clearedAt;
+
+}
+
+std::string listWhen(const RecordingSummary& item) {
+    std::string out = whenText(item);
+    const std::string now = formatDate((int64_t)std::time(nullptr) * 1000, item.utcOffsetMinutes);
+    // "26/12/26 11:40" -> "26/12 11:40" no ano corrente.
+    if (out.size() > 8 && now.size() == 8 && out.compare(6, 2, now, 6, 2) == 0) { out.erase(5, 3); }
+    return out;
+}
+
+bool undoClear(AppContext& app, const ActionEvent& event) {
+    if (event.phase != Phase::Press || !clearedQuery) { return false; }
+    const bool wanted = event.action == Action::Filter && !event.modified && !app.query.hasFilters()
+        && std::chrono::steady_clock::now() - clearedAt < UNDO_WINDOW;
+    if (wanted) {
+        app.query = *clearedQuery;
+        app.queryChanged();
+        app.toast("Filtros restaurados", Tone::Ok);
+    }
+    clearedQuery.reset();           // qualquer outro botao encerra a chance
+    return wanted;
+}
+
 void clearFilters(AppContext& app) {
+    clearedQuery = app.query;
+    clearedAt = std::chrono::steady_clock::now();
     Query next;
     next.sort = app.query.sort;
     next.descending = app.query.descending;
     app.query = next;
     app.queryChanged();
-    app.toast("Filtros limpos", Tone::Ok);
+    app.toast("Filtros limpos · " + std::string(buttonLabel(buttonFor(kit::controls(), Action::Filter))) + " desfaz",
+        Tone::Ok);
 }
 
 std::string stateChip(const RecordingSummary& item, widgets::Chip& kind) {
@@ -180,7 +214,7 @@ void recordingRow(AppContext& app, const Rect& rect, const RecordingSummary& ite
     }
 
     // Linha 2: data alinhada com a frequencia; o resto segue as colunas.
-    std::string when = whenText(item);
+    std::string when = listWhen(item);
     if (when.empty()) { when = "Sem data"; }
     if (part > 0) { when = "Parte " + std::to_string(part) + " · " + when; }
     x = bottom.x;
@@ -294,7 +328,7 @@ void summaryLine(const AppContext& app, const Rect& rect, const std::string& tex
         widgets::text({ row.x + row.w - width, row.y, width + 1, row.h }, theme::Font::Meta, theme::ACCENT, indexing);
         row.w -= width + m.gap;
     }
-    widgets::text(row, theme::Font::Meta, theme::TEXT_MUTED, text);
+    widgets::text(row, theme::Font::Meta, app.query.hasFilters() ? theme::ACCENT : theme::TEXT_MUTED, text);
 }
 
 std::string groupKey(const AppContext& app, const RecordingSummary& item) {
@@ -342,6 +376,7 @@ public:
     }
 
     bool handle(const ActionEvent& event) override {
+        if (undoClear(app, event)) { return true; }
         const Blank state = blankState(app);
         const bool press = event.phase == Phase::Press && !event.modified;
         if (press && event.action == Action::Back && zone == 0) {

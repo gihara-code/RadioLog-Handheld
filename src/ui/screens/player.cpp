@@ -567,7 +567,7 @@ private:
             if (!value.empty()) { out += (out.empty() ? "" : " \xC2\xB7 ") + value; }
         };
         if (item.mode) { add(*item.mode); }
-        add(item.band ? *item.band : std::string("Fora de faixa"));
+        add(item.band ? bandName(*item.band) : std::string("Fora de faixa"));
         if (item.startUtcMs) {
             add(formatDate(*item.startUtcMs, item.utcOffsetMinutes) + " "
                 + formatTime(*item.startUtcMs, item.utcOffsetMinutes));

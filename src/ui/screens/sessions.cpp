@@ -48,6 +48,7 @@ public:
     }
 
     bool handle(const ActionEvent& event) override {
+        if (undoClear(app, event)) { return true; }
         if (event.action == Action::Alternate) {
             applied.clear();
             return false;
@@ -132,6 +133,8 @@ public:
         }
         out.push_back({ Action::Confirm, firstOf(current(), true) ? "Tocar" : "Detalhes" });
         out.push_back({ Action::Filter, "Filtrar" });
+        const RecordingSummary* first = firstOf(current(), false);
+        if (first && !first->recordingId.empty()) { out.push_back({ Action::Annotate, "Anotar" }); }
         out.push_back({ Action::Right, "Partes" });
         out.push_back({ Action::Menu, "Menu" });
         return out;
@@ -348,7 +351,7 @@ private:
         if (user) { kit::userDot(x + used + m.space[1], top.y + top.h / 2); }
         if (session.knownDurationS > 0) {
             widgets::text({ right - timeColumn, top.y, timeColumn, top.h }, theme::Font::Meta, theme::TEXT,
-                formatDuration(session.knownDurationS) + (session.durationIsPartial ? "+" : ""),
+                formatDuration(session.knownDurationS) + (session.durationIsPartial || session.hasActive ? "+" : ""),
                 widgets::Align::Right);
         }
 
@@ -376,11 +379,11 @@ private:
             limit = right - width - gap;
             widgets::chip(right - width, bottom.y + std::floor((bottom.h - m.chip) / 2), chip, kind);
         }
-        std::string when = whenText(first);
-        if (when.empty()) { when = "Sem data"; }
-        const std::string count = std::to_string(session.items.size())
-            + (session.items.size() == 1 ? " parte" : " partes");
-        std::string line = when + " · " + count;
+        std::string line = listWhen(first);
+        if (line.empty()) { line = "Sem data"; }
+        if (first.mode) { line += " · " + *first.mode; }
+        if (first.band) { line += " · " + bandLabel(*first.band); }
+        if (session.items.size() > 1) { line += " · " + std::to_string(session.items.size()) + " partes"; }
         const float stars = rating ? starsWidth() : 0;
         const float width = widgets::textWidth(theme::Font::Meta, line);
         widgets::text({ bottom.x, bottom.y, limit - bottom.x, bottom.h }, theme::Font::Meta, muted, line);

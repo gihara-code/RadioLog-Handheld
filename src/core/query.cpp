@@ -3,6 +3,7 @@
 #include "core/format.h"
 
 #include <algorithm>
+#include <unordered_map>
 #include <cmath>
 #include <map>
 #include <set>
@@ -11,7 +12,7 @@ namespace radiolog {
 
 bool Query::hasFilters() const {
     return !text.empty() || !bands.empty() || !modes.empty() || !stations.empty() || !states.empty()
-        || fromUtcMs || toUtcMs || minRating || onlyUnrated || onlyProblems;
+        || fromUtcMs || toUtcMs || minRating || onlyUnrated || onlyProblems || onlyMultipart;
 }
 
 EffectiveStation effectiveStation(const RecordingSummary& item, const Annotation* annotation) {
@@ -83,6 +84,12 @@ std::vector<size_t> runQuery(const CatalogSnapshot& catalog, const AnnotationSto
     std::vector<std::string> terms = searchTerms(query.text);
     std::vector<Row> rows;
     rows.reserve(catalog.items.size());
+    std::unordered_map<std::string, int> parts;
+    if (query.onlyMultipart) {
+        for (const RecordingSummary& item : catalog.items) {
+            if (!item.sessionId.empty()) { parts[item.sessionId]++; }
+        }
+    }
 
     for (size_t i = 0; i < catalog.items.size(); ++i) {
         const RecordingSummary& item = catalog.items[i];
@@ -103,6 +110,8 @@ std::vector<size_t> runQuery(const CatalogSnapshot& catalog, const AnnotationSto
         if (query.minRating && (!rating || *rating < *query.minRating)) { continue; }
         if (query.onlyUnrated && rating) { continue; }
         if (query.onlyProblems && !(item.warnings & ~(uint32_t)WarnActiveStale)) { continue; }
+        // Parte 2 em diante vale mesmo que as outras tenham sido apagadas.
+        if (query.onlyMultipart && item.part < 2 && (item.sessionId.empty() || parts[item.sessionId] < 2)) { continue; }
 
         if (!terms.empty()) {
             std::string hay = station.name + "\n" + item.memoryName.value_or("") + "\n" + item.stationName.value_or("")

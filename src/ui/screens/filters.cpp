@@ -26,7 +26,7 @@ const char* sortLabel(SortKey key, bool descending) {
     return "";
 }
 
-std::string bandLabel(const std::string& value) { return value.empty() ? "Fora de faixa" : value; }
+std::string bandLabel(const std::string& value) { return value.empty() ? "Fora de faixa" : bandName(value); }
 std::string modeLabel(const std::string& value) { return value.empty() ? "Sem modo" : value; }
 std::string stationLabel(const std::string& value) { return value.empty() ? "Sem emissora" : value; }
 
@@ -138,6 +138,7 @@ std::string filterSummary(const Query& query) {
     if (!query.stations.empty()) { add(listText(query.stations, stationLabel, "")); }
     if (query.minRating || query.onlyUnrated) { add(ratingLabel(query)); }
     if (query.onlyProblems || !query.states.empty()) { add(stateText(query)); }
+    if (query.onlyMultipart) { add("Várias partes"); }
     return out;
 }
 
@@ -165,6 +166,14 @@ public:
         if (!app.view) { return; }
         const Facets facets = collectFacets(*app.view, app.annotations);
         values = facet == Facet::Band ? facets.bands : facet == Facet::Mode ? facets.modes : facets.stations;
+        // Abre no primeiro marcado.
+        const std::vector<std::string>& chosen = selection();
+        for (size_t i = 0; i < values.size(); i++) {
+            if (std::find(chosen.begin(), chosen.end(), values[i].value) != chosen.end()) {
+                list.selected = i;
+                break;
+            }
+        }
     }
 
     bool handle(const ActionEvent& event) override {
@@ -376,7 +385,7 @@ private:
     int field = 0;
 };
 
-enum Row { Search, Sort, Band, Mode, Date, Station, Rating, State, ROWS };
+enum Row { Search, Sort, Band, Mode, Date, Station, Rating, State, Parts, ClearAll, ROWS };
 
 struct SortChoice {
     SortKey key;
@@ -394,6 +403,7 @@ public:
     void enter(const Route&) override { facetGeneration = 0; }
 
     bool handle(const ActionEvent& event) override {
+        if (undoClear(app, event)) { return true; }
         // A lista nao da a volta por L1/L2 aqui.
         if (event.action == Action::Up || event.action == Action::Down) {
             if (list.handle(event, ROWS, visible)) {
@@ -444,7 +454,7 @@ public:
         list.clamp(ROWS, visible);
         const float width = inner.w - (ROWS > visible ? m.scrollbar + m.space[1] : 0);
         static const char* LABELS[] = { "Pesquisar", "Ordenar por", "Banda", "Modo", "Data", "Emissora", "Avaliação",
-            "Estado" };
+            "Estado", "Só com várias partes", "Limpar tudo" };
         const Query& q = app.query;
         for (size_t i = list.first; i < ROWS && i < list.first + visible; i++) {
             std::string value;
@@ -466,6 +476,8 @@ public:
                     break;
                 case Rating: value = ratingLabel(q); break;
                 case State: value = stateText(q); break;
+                case Parts: value = q.onlyMultipart ? "Sim" : "Não"; break;
+                case ClearAll: adjustable = false; break;
                 default: break;
             }
             widgets::menuRow({ inner.x, inner.y + (i - list.first) * step, width, m.rowMenu }, LABELS[i], value,
@@ -479,6 +491,11 @@ public:
         std::vector<Hint> out;
         if (row == Search || row == Station || row == Band || row == Mode || row == Date) {
             out.push_back({ Action::Confirm, row == Search ? "Digitar" : "Escolher" });
+        }
+        if (row == ClearAll) {
+            out.push_back({ Action::Confirm, "Limpar tudo" });
+            out.push_back({ Action::Back, "Ver lista" });
+            return out;
         }
         if (row != Search && row != Station) { out.push_back({ Action::Left, "Mudar" }); }
         out.push_back({ Action::Filter, clearedRow == row && empty(row) ? "Limpar tudo" : "Limpar" });
@@ -498,6 +515,7 @@ private:
             case Station: return q.stations.empty();
             case Rating: return !q.minRating && !q.onlyUnrated;
             case State: return !q.onlyProblems && q.states.empty();
+            case Parts: return !q.onlyMultipart;
             default: return true;
         }
     }
@@ -513,6 +531,7 @@ private:
             case Station: q.stations.clear(); break;
             case Rating: q.minRating.reset(); q.onlyUnrated = false; break;
             case State: q.onlyProblems = false; q.states.clear(); break;
+            case Parts: q.onlyMultipart = false; break;
             default: break;
         }
     }
@@ -591,13 +610,17 @@ private:
                 if (at >= 1 && at <= 3) { q.states.push_back(STATES[at - 1]); }
                 break;
             }
+            case Parts: q.onlyMultipart = !q.onlyMultipart; break;
             default: return;
         }
         app.queryChanged();
     }
 
     void open(int row) {
-        if (row == Search) {
+        if (row == ClearAll) {
+            if (app.query.hasFilters()) { clearFilters(app); }
+        }
+        else if (row == Search) {
             AppContext* context = &app;
             app.editText("Pesquisar", app.query.text, [context](Opt<std::string> text) {
                 if (!text) { return; }

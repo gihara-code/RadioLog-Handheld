@@ -199,7 +199,9 @@ private:
         for (const Suggestion& s : recent) {
             if (s.lastUsedUtcMs && values.size() < RECENT) { values.push_back({ s.value, "" }); }
         }
-        group("Usadas recentemente", values);
+        const bool masculine = options.field == SuggestionField::Country
+            || options.field == SuggestionField::Language;
+        group(masculine ? "Usados recentemente" : "Usadas recentemente", values);
 
         std::vector<std::pair<std::string, std::string>> all;
         for (const Suggestion& s : suggestions) { all.push_back({ s.value, "" }); }
@@ -209,7 +211,7 @@ private:
         std::stable_sort(all.begin(), all.end(),
             [](const auto& a, const auto& b) { return foldText(a.first) < foldText(b.first); });
         allStart = entries.size();
-        group("Todas (A-Z)", all);
+        group(masculine ? "Todos (A-Z)" : "Todas (A-Z)", all);
     }
 
     void rebuild(const std::string& keep) {

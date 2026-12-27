@@ -24,6 +24,10 @@ std::string formatDate(int64_t utcMs, Opt<int> offsetMinutes);
 std::string formatTime(int64_t utcMs, Opt<int> offsetMinutes);
 std::string formatNumber(double value, int decimals); // virgula decimal
 
+// Banda do bandplan do SDR++ em pt-BR, so para a tela (o CSV fica cru).
+// Nome desconhecido sai como veio.
+std::string bandName(const std::string& band);
+
 const char* stateLabel(RecordingState state);
 std::string reasonLabel(const std::string& finalizationReason); // desconhecido: texto cru
 std::string eventTitle(const RecordingEvent& event);

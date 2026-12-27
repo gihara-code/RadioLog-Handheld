@@ -112,3 +112,21 @@ TEST_CASE("emissora exibida, filtros, pesquisa e ordenacao") {
     CHECK(facets.modes.size() == 3);
     CHECK(facets.stations.front().value == "Memória");
 }
+
+TEST_CASE("so sessoes com varias partes") {
+    wp2::TempDir dir;
+    AnnotationStore notes(dir.path);
+    REQUIRE(notes.load().ok);
+    CatalogSnapshot catalog;
+    catalog.items = { item("a", 1000, 1e6), item("b", 2000, 1e6), item("c", 3000, 1e6), item("d", 4000, 1e6) };
+    catalog.items[0].sessionId = "s1";
+    catalog.items[1].sessionId = "s1";
+    catalog.items[2].sessionId = "s2";
+    catalog.items[3].sessionId = "s3";
+    catalog.items[3].part = 2;              // a parte 1 foi apagada
+
+    Query q;
+    q.onlyMultipart = true;
+    CHECK(q.hasFilters());
+    CHECK(ids(catalog, notes, q) == Ids { "d", "b", "a" });
+}

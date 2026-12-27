@@ -34,11 +34,18 @@ public:
         if (done) { return; }
         const theme::Metrics& m = kit::metrics();
         const float body = widgets::lineHeight(theme::Font::Body);
-        const float hero = widgets::lineHeight(theme::Font::FreqRow) * 1.4f;
-        Rect box = kit::modal(2 * body + hero + m.space[3]);
+        const float hero = widgets::lineHeight(theme::Font::FreqHero) * 1.2f;
+        const float title = widgets::lineHeight(theme::Font::Title);
+        const float meta = widgets::lineHeight(theme::Font::Meta);
+        Rect box = kit::modal(title + meta + 2 * body + hero + 2 * m.space[3]);
+        widgets::text(kit::takeTop(box, title), theme::Font::Title, theme::TEXT, "Vamos conferir os botões",
+            widgets::Align::Center);
+        widgets::text(kit::takeTop(box, meta), theme::Font::Meta, theme::TEXT_MUTED, step ? "2 de 2" : "1 de 2",
+            widgets::Align::Center);
+        kit::takeTop(box, m.space[3]);
         widgets::text(kit::takeTop(box, body), theme::Font::Body, theme::TEXT, "Aperte o botão com a letra",
             widgets::Align::Center);
-        widgets::text(kit::takeTop(box, hero), theme::Font::FreqRow, theme::ACCENT, step ? "X" : "A",
+        widgets::text(kit::takeTop(box, hero), theme::Font::FreqHero, theme::ACCENT, step ? "X" : "A",
             widgets::Align::Center);
         kit::takeTop(box, m.space[3]);
         const int64_t left = deadline - nowMs();
@@ -50,7 +57,7 @@ private:
     void poll() {
         if (done) { return; }
         if (nowMs() >= deadline) {
-            finish(ControlConfig().swapAB, ControlConfig().swapXY);
+            finish(ControlConfig().swapAB, ControlConfig().swapXY, true);
             return;
         }
         const ButtonSet held = app.platform.physicalButtons();
@@ -67,10 +74,10 @@ private:
             step = 1;
             deadline = nowMs() + WAIT_MS;
         }
-        else { finish(swapAB, swapped); }
+        else { finish(swapAB, swapped, false); }
     }
 
-    void finish(bool ab, bool xy) {
+    void finish(bool ab, bool xy, bool timedOut) {
         done = true;
         ControlConfig config = kit::controls();
         config.swapAB = ab;
@@ -78,7 +85,8 @@ private:
         app.settings.controlsJson = controlsToJson(config);
         app.saveSettings();
         app.closeOverlay();
-        app.toast("Botões identificados", Tone::Ok);
+        if (timedOut) { app.toast("Padrão mantido. Ajuste em Configurações, Controles", Tone::Warn); }
+        else { app.toast("Botões identificados", Tone::Ok); }
     }
 
     AppContext& app;

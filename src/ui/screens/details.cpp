@@ -567,7 +567,7 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
             }
         }
         else if (field->value) {
-            pair(label, *field->value, theme::TEXT, false);
+            pair(label, field->key == "rf.band" ? bandName(*field->value) : *field->value, theme::TEXT, false);
         }
         else if (!(section == Section::Rds && !hasRds) && !(section == Section::Location && !hasLocation)) {
             missing += (missing.empty() ? "" : ", ") + label;
@@ -754,7 +754,9 @@ void DetailsView::drawBody(const Rect& rect, Section section, Cursor& cursor, bo
             const float textX = x + mark + m.space[1];
             widgets::text({ textX, top.y, top.x + top.w - textX, top.h }, theme::Font::Meta, theme::TEXT,
                 eventTitle(event));
-            widgets::text(inner, theme::Font::Meta, muted, eventDescription(event));
+            // Descricao alinhada ao marcador, com folga embaixo.
+            widgets::text({ x, inner.y, inner.x + inner.w - x, inner.h - m.space[0] }, theme::Font::Meta, muted,
+                eventDescription(event));
         }
         else {
             const RecordingSummary& part = *block.part;
