@@ -129,7 +129,7 @@ public:
             case Action::Annotate:
                 if (item) {
                     if (item->recordingId.empty()) {
-                        app.toast("Sem identificador: não dá para anotar", true);
+                        app.toast("Sem identificador: não dá para anotar", Tone::Warn);
                     }
                     else { app.navigate({ ScreenId::Annotations, item->metadataFile, item->sessionId }); }
                 }
@@ -305,10 +305,10 @@ private:
             const int was = queue[lastIndex].part, is = queue[index].part;
             const RecordingSummary* item = kit::findItem(app.view, queue[index].file);
             if (was > 0 && is > was + 1) {
-                app.toast("Parte " + std::to_string(was + 1) + " ausente, seguindo para a " + std::to_string(is), false);
+                app.toast("Parte " + std::to_string(was + 1) + " ausente, seguindo para a " + std::to_string(is), Tone::Warn);
             }
             else if (item && is > 0) {
-                app.toast("Parte " + std::to_string(is) + " de " + std::to_string(lastPart(item->sessionId)), false);
+                app.toast("Parte " + std::to_string(is) + " de " + std::to_string(lastPart(item->sessionId)), Tone::Ok);
             }
         }
         lastIndex = index;
@@ -488,7 +488,7 @@ private:
         if (blocked) {
             const RecordingSummary* item = current();
             app.toast(item && item->state == RecordingState::Active ? "Gravação em andamento no SDR++"
-                                                                    : "Áudio não encontrado", true);
+                                                                    : "Áudio não encontrado", Tone::Error);
             return;
         }
         const PlayState state = app.player.status().state;
@@ -525,7 +525,7 @@ private:
                 return;
             }
         }
-        app.toast(direction > 0 ? "Não há próxima gravação" : "Não há gravação anterior", false);
+        app.toast(direction > 0 ? "Não há próxima gravação" : "Não há gravação anterior", Tone::Warn);
     }
 
     void jump(int index) {

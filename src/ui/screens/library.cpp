@@ -16,6 +16,23 @@ std::string countText(size_t value) {
     return out;
 }
 
+std::string countLine(const AppContext& app, const std::string& count) {
+    size_t problems = 0;
+    if (app.view) {
+        for (const RecordingSummary& item : app.view->items) {
+            if (item.warnings & ~(uint32_t)WarnActiveStale) { problems++; }
+        }
+    }
+    return problems ? count + " · " + countText(problems) + " com problema" : count;
+}
+
+size_t firstPlayable(const AppContext& app) {
+    for (size_t i = 0; app.view && i < app.results.size(); i++) {
+        if (playable(app.view->items[app.results[i]])) { return i; }
+    }
+    return 0;
+}
+
 float starsWidth() {
     // Mesma conta de widgets::stars, para nao cortar a quinta.
     const theme::Metrics& m = kit::metrics();
@@ -34,11 +51,11 @@ bool playable(const RecordingSummary& item) {
 
 bool openPlayer(AppContext& app, const RecordingSummary& item) {
     if (item.state == RecordingState::Active) {
-        app.toast("Gravação em andamento no SDR++: ainda não dá para tocar", false);
+        app.toast("Gravação em andamento no SDR++: ainda não dá para tocar", Tone::Warn);
         return false;
     }
     if (!playable(item)) {
-        app.toast("Áudio não encontrado", true);
+        app.toast("Áudio não encontrado", Tone::Error);
         return false;
     }
     app.navigate({ ScreenId::Player, item.metadataFile, item.sessionId });
@@ -47,7 +64,7 @@ bool openPlayer(AppContext& app, const RecordingSummary& item) {
 
 void openAnnotations(AppContext& app, const RecordingSummary& item) {
     if (item.recordingId.empty()) {
-        app.toast("Sem identificador no arquivo de dados: não dá para anotar", true);
+        app.toast("Sem identificador no arquivo de dados: não dá para anotar", Tone::Warn);
         return;
     }
     app.navigate({ ScreenId::Annotations, item.metadataFile, item.sessionId });
@@ -61,7 +78,7 @@ void clearFilters(AppContext& app) {
     next.descending = app.query.descending;
     app.query = next;
     app.queryChanged();
-    app.toast("Filtros limpos", false);
+    app.toast("Filtros limpos", Tone::Ok);
 }
 
 std::string stateChip(const RecordingSummary& item, widgets::Chip& kind) {
@@ -207,7 +224,7 @@ bool handleBlank(AppContext& app, Blank state, const ActionEvent& event) {
     if (state == Blank::None || event.phase != Phase::Press || event.modified) { return false; }
     if (event.action == Action::Confirm && state == Blank::NoFolder) {
         app.requestScan();
-        app.toast("Procurando a pasta…", false);
+        app.toast("Procurando a pasta…", Tone::Ok);
         return true;
     }
     if ((event.action == Action::Confirm && state == Blank::Empty)
@@ -320,7 +337,11 @@ public:
         const RecordingSummary* item = current();
         if (!item) { return false; }
         switch (event.action) {
-            case Action::Confirm: openPlayer(app, *item); return true;
+            case Action::Confirm:
+                // Sem audio para tocar (ou ainda gravando), A abre os detalhes.
+                if (playable(*item)) { openPlayer(app, *item); }
+                else { app.navigate({ ScreenId::Details, item->metadataFile, item->sessionId }); }
+                return true;
             case Action::Annotate: openAnnotations(app, *item); return true;
             case Action::Filter: openFilters(app); return true;
             case Action::Right:
@@ -394,10 +415,11 @@ public:
         }
         std::vector<Hint> out;
         const RecordingSummary* item = current();
-        if (item && playable(*item)) { out.push_back({ Action::Confirm, "Tocar" }); }
+        const bool plays = item && playable(*item);
+        out.push_back({ Action::Confirm, plays ? "Tocar" : "Detalhes" });
         out.push_back({ Action::Filter, "Filtrar" });
         if (item && !item->recordingId.empty()) { out.push_back({ Action::Annotate, "Anotar" }); }
-        out.push_back({ Action::Right, "Detalhes" });
+        if (plays) { out.push_back({ Action::Right, "Detalhes" }); }
         out.push_back({ Action::Menu, "Menu" });
         return out;
     }
@@ -420,7 +442,10 @@ private:
         const RecordingSummary* item = current();
         if (!item) { return; }
         if (!touched) {
-            list.selected = list.first = 0;
+            // Ao abrir: a primeira que toca, com a ativa ainda visivel no topo.
+            list.first = 0;
+            list.selected = firstPlayable(app);
+            list.clamp(app.results.size(), visible);
             return;
         }
         if (item->metadataFile == focusFile) { return; }
@@ -509,7 +534,7 @@ private:
                 return;
             }
         }
-        app.toast("Essa parte está fora dos filtros atuais", false);
+        app.toast("Essa parte está fora dos filtros atuais", Tone::Warn);
     }
 
     void drawList(Rect area, bool focused) {
@@ -519,7 +544,7 @@ private:
         const size_t total = app.view->items.size(), shown = app.results.size();
         const std::string count = shown == total ? countText(total) + (total == 1 ? " gravação" : " gravações")
                                                  : countText(shown) + " de " + countText(total);
-        summaryLine(app, kit::takeTop(area, header), count + " · " + querySummary(app.query));
+        summaryLine(app, kit::takeTop(area, header), countLine(app, count) + " · " + querySummary(app.query));
 
         const float step = m.rowList;
         visible = std::max<size_t>(1, (size_t)(area.h / step));

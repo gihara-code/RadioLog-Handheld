@@ -79,7 +79,7 @@ void startExport(AppContext& app, std::vector<size_t> items, bool includeDeleted
     job->view = app.view;
     job->items = std::move(items);
     job->includeDeleted = includeDeleted;
-    app.toast("Exportando…", false);
+    app.toast("Exportando…", Tone::Ok);
     AppContext* context = &app;
     kit::postUrgent(app, "csv", false,
         [context, job](const std::atomic<bool>& cancel) {
@@ -88,12 +88,12 @@ void startExport(AppContext& app, std::vector<size_t> items, bool includeDeleted
         [context, job] {
             const CsvResult& result = job->result;
             if (!result.status) {
-                context->toast(result.status.message, true);
+                context->toast(result.status.message, Tone::Error);
                 return;
             }
             std::string text = "Exportadas " + std::to_string(result.rows) + " \xC2\xB7 " + result.fileName;
             if (result.skipped) { text = std::to_string(result.skipped) + " de fora \xC2\xB7 " + text; }
-            context->toast(text, false);
+            context->toast(text, Tone::Ok);
         });
 }
 
@@ -316,7 +316,7 @@ private:
             case Command::Refresh:
                 app.closeOverlay();
                 app.requestScan();
-                app.toast("Atualizando a biblioteca", false);
+                app.toast("Atualizando a biblioteca", Tone::Ok);
                 break;
             case Command::Settings: go(ScreenId::Settings); break;
             case Command::Help:

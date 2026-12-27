@@ -72,7 +72,8 @@ private:
     void openOverlay(std::unique_ptr<IScreen> overlay);
     void closeOverlay();
     void closeOverlays();
-    void toast(const std::string& text, bool isError);
+    void toast(const std::string& text, Tone tone);
+    bool handleInput(const ActionEvent& event);
     void queryChanged();
     void saveSettings();
     void dispatch(const ActionEvent& event);
@@ -88,7 +89,8 @@ private:
     void draw();
     void drawTopBar(const Rect& bar);
     void drawFooter(const Rect& bar);
-    void drawToast(const Rect& content);
+    void drawToast(const Rect& bar);
+    bool toastHidden();
     void drawResetProgress(float fraction);
 
     std::unique_ptr<IPlatform> platform;
@@ -111,14 +113,14 @@ private:
     std::string folderOverride, storedFolder, activeFolder;
     std::string openedFolder;           // so na thread principal (partida) e na do worker
     std::atomic<bool> scanActive{ false };
-    bool problemsReported = false;
     std::string lastPending;        // ultima exclusao pendente avisada
     std::string detected;
     uint64_t seenCatalog = 0, seenAnnotations = 0, savedAnnotations = 0;
 
     std::string toastText;
-    bool toastError = false;
+    Tone toastTone = Tone::Ok;
     int64_t toastUntil = 0;
+    uint64_t toastSerial = 0;
 
     bool dirty = true, urgent = true;
     int64_t lastDraw = 0, screenDeadline = 0; // 0 = nenhum
@@ -151,6 +153,7 @@ IScreen& App::screen(ScreenId id) {
 void App::navigate(const Route& wanted) {
     const Route route = wanted;         // pode apontar para dentro da pilha
     closeOverlays();
+    toastUntil = 0;                     // o aviso e da tela que ficou para tras
     const bool root = route.screen == ScreenId::Library || route.screen == ScreenId::Sessions;
     const ScreenId previous = currentScreen();
     if (!stack.empty()) { screen(previous).leave(); }
@@ -174,6 +177,7 @@ void App::navigate(const Route& wanted) {
 
 void App::back() {
     if (stack.size() < 2) { return; }
+    toastUntil = 0;
     screen(currentScreen()).leave();
     stack.pop_back();
     const Route route = stack.back();
@@ -204,10 +208,11 @@ void App::closeOverlays() {
     while (!overlays.empty()) { closeOverlay(); }
 }
 
-void App::toast(const std::string& text, bool isError) {
+void App::toast(const std::string& text, Tone tone) {
     toastText = text;
-    toastError = isError;
-    toastUntil = nowMs() + (isError ? 5000 : 2500);
+    toastTone = tone;
+    toastUntil = nowMs() + (tone == Tone::Ok ? 2500 : 5000);
+    toastSerial++;
     dirty = true;
 }
 
@@ -236,7 +241,6 @@ void App::saveSettings() {
     if (settings.recordingsFolder != activeFolder) {
         activeFolder = settings.recordingsFolder;
         folderWatch.watch(activeFolder);
-        problemsReported = false;
         requestScan();
     }
     Settings copy = settings;
@@ -247,7 +251,7 @@ void App::saveSettings() {
     worker->post("settings", true,
         [this, copy, result](const std::atomic<bool>&) { *result = settingsStore->save(copy); },
         [this, result] {
-            if (!*result) { toast("Ajustes não salvos: " + result->message, true); }
+            if (!*result) { toast("Ajustes não salvos: " + result->message, Tone::Error); }
         });
     dirty = true;
 }
@@ -285,21 +289,11 @@ void App::requestScan() {
         },
         [this, recovered] {
             // Pendencia antiga nao repete o aviso a cada varredura.
-            if (!*recovered && recovered->message != lastPending) { toast(recovered->message, true); }
+            if (!*recovered && recovered->message != lastPending) { toast(recovered->message, Tone::Error); }
             lastPending = recovered->message;
             const CatalogPtr now = catalog->snapshot();
             if (std::getenv("RADIOLOG_TIMING")) {
                 std::fprintf(stderr, "t scan %.4f %zu\n", nowMs() / 1000.0, now->items.size());
-            }
-            if (problemsReported || !now->complete) { return; }
-            int problems = 0;
-            for (const RecordingSummary& item : now->items) {
-                if (item.warnings & ~(uint32_t)WarnActiveStale) { problems++; }
-            }
-            problemsReported = true;
-            if (problems) {
-                toast(problems == 1 ? std::string("1 item com problema")
-                                    : std::to_string(problems) + " itens com problema", false);
             }
         });
 }
@@ -318,7 +312,7 @@ void App::saveAnnotations() {
         [this, result](const std::atomic<bool>&) { *result = annotations->flush(); },
         [this, result] {
             annotationErrorText = *result ? std::string() : result->message;
-            if (!*result) { toast("Anotação não salva: " + result->message, true); }
+            if (!*result) { toast("Anotação não salva: " + result->message, Tone::Error); }
             dirty = true;
         });
 }
@@ -390,22 +384,29 @@ void App::comboSeek(const ActionEvent& event) {
     comboSeekMs = now;
 }
 
+// Um aperto com efeito encerra o aviso anterior.
 void App::dispatch(const ActionEvent& event) {
+    const uint64_t before = toastSerial;
+    if (handleInput(event) && event.phase == Phase::Press && before == toastSerial) { toastUntil = 0; }
+}
+
+bool App::handleInput(const ActionEvent& event) {
     const bool press = event.phase == Phase::Press;
     if (event.action == Action::Exit) {
         if (press) { quit = true; }
-        return;
+        return true;
     }
     if (event.action == Action::ResetControls) {
         settings.controlsJson = controlsToJson(ControlConfig());
         saveSettings();
-        toast("Controles restaurados", false);
-        return;
+        toast("Controles restaurados", Tone::Ok);
+        return true;
     }
-    if (globalCombo(event)) { return; }
+    if (globalCombo(event)) { return true; }
     IScreen& target = top();
-    if (event.phase == Phase::Repeat && !target.wantsRepeat(event.action)) { return; }
-    if (target.handle(event) || !press || event.modified) { return; }
+    if (event.phase == Phase::Repeat && !target.wantsRepeat(event.action)) { return false; }
+    if (target.handle(event)) { return true; }
+    if (!press || event.modified) { return false; }
     const ScreenId id = currentScreen();
     switch (event.action) {
         case Action::Back:
@@ -431,8 +432,9 @@ void App::dispatch(const ActionEvent& event) {
             }
             break;
         default:
-            break;
+            return false;
     }
+    return true;
 }
 
 bool App::watching() const {
@@ -680,16 +682,34 @@ void App::drawFooter(const Rect& bar) {
     }
 }
 
-void App::drawToast(const Rect& content) {
-    if (!toastUntil) { return; }
+bool App::toastHidden() {
+    const ShellScreen* shell = dynamic_cast<ShellScreen*>(&top());
+    return !toastUntil || (shell && shell->hidesToast());
+}
+
+// No lugar do rodape: nenhum dado fica coberto.
+void App::drawToast(const Rect& bar) {
     const theme::Metrics& m = kit::metrics();
-    const float height = widgets::lineHeight(theme::Font::Body) + 2 * m.space[1];
-    const float width = std::min(content.w - 2 * m.margin,
-        widgets::textWidth(theme::Font::Body, toastText) + 2 * m.space[3]);
-    const Rect box{ content.x + (content.w - width) / 2, content.y + content.h - height - m.space[1], width, height };
-    widgets::fill(box, theme::BG_RAISED, m.radiusMd);
-    kit::stroke(box, toastError ? theme::BAD : theme::WAVE_IDLE, m.radiusMd, toastError ? 2.0f : 1.0f);
-    widgets::text(kit::inset(box, m.space[2], 0), theme::Font::Body, theme::TEXT, toastText, widgets::Align::Center);
+    widgets::fill(bar, theme::BG_RAISED);
+    const uint32_t tone = toastTone == Tone::Ok ? theme::ACCENT : toastTone == Tone::Warn ? theme::WARN : theme::BAD;
+    widgets::fill({ bar.x, bar.y, 4, bar.h }, tone);
+    widgets::fill({ bar.x, bar.y, bar.w, 1 }, tone);
+    const Rect inner = kit::inset(bar, m.margin, 0);
+    if (widgets::textWidth(theme::Font::Body, toastText) <= inner.w) {
+        widgets::text(inner, theme::Font::Body, theme::TEXT, toastText, widgets::Align::Center);
+        return;
+    }
+    // Mensagem longa: corpo menor, em ate duas linhas.
+    const std::vector<std::string> lines = kit::wrap(toastText, theme::Font::Meta, inner.w);
+    const float height = m.font[(int)theme::Font::Meta];
+    const size_t count = std::min<size_t>(2, lines.size());
+    float y = inner.y + std::floor((inner.h - count * height) / 2);
+    for (size_t i = 0; i < count; i++) {
+        std::string line = lines[i];
+        if (i + 1 == count && lines.size() > count) { line += " " + lines[i + 1]; }
+        widgets::text({ inner.x, y, inner.w, height }, theme::Font::Meta, theme::TEXT, line, widgets::Align::Center);
+        y += height;
+    }
 }
 
 void App::drawResetProgress(float fraction) {
@@ -726,8 +746,9 @@ void App::draw() {
     kit::popClip();
     // Modais escurecem a tela toda; o rodape vem depois e continua legivel.
     for (size_t i = 0; i < overlays.size(); i++) { overlays[i]->draw(content, i + 1 == overlays.size()); }
-    drawFooter({ 0, full.h - m.footer, full.w, m.footer });
-    drawToast(content);
+    const Rect footer{ 0, full.h - m.footer, full.w, m.footer };
+    if (toastHidden()) { drawFooter(footer); }
+    else { drawToast(footer); }
     if (comboSince && nowMs() - comboSince >= RESET_SHOW_MS && nowMs() - comboSince < RESET_MS) {
         drawResetProgress((float)(nowMs() - comboSince) / RESET_MS);
     }
@@ -804,7 +825,7 @@ int App::run(const AppOptions& options) {
     app.navigate = [this](const Route& route) { navigate(route); };
     app.back = [this] { back(); };
     app.requestRedraw = [this] { dirty = true; };
-    app.toast = [this](const std::string& text, bool isError) { toast(text, isError); };
+    app.toast = [this](const std::string& text, Tone tone) { toast(text, tone); };
     app.requestScan = [this] { requestScan(); };
     app.saveSettings = [this] { saveSettings(); };
     app.editText = [this](const std::string& title, const std::string& initial,
@@ -821,8 +842,8 @@ int App::run(const AppOptions& options) {
     stack = { Route{} };
     if (settings.groupBySession) { stack[0].screen = ScreenId::Sessions; }
     screen(stack[0].screen).enter(stack[0]);
-    if (!notes) { toast(notes.message, true); }
-    else if (invalidLines) { toast("Anotações: " + std::to_string(invalidLines) + " linhas ignoradas", true); }
+    if (!notes) { toast(notes.message, Tone::Error); }
+    else if (invalidLines) { toast("Anotações: " + std::to_string(invalidLines) + " linhas ignoradas", Tone::Error); }
     requestScan();
     // Aparelho desconhecido e nada escolhido ainda: descobrir A/B e X/Y.
     if (detected.empty() && settings.controlsJson.empty()) { openOverlay(createButtonWizard(*context)); }

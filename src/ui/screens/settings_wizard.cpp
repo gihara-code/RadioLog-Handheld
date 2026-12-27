@@ -23,6 +23,7 @@ public:
 
     void enter(const Route&) override { deadline = nowMs() + WAIT_MS; }
     bool allowsGlobalCombos() const override { return false; }
+    bool hidesToast() const override { return true; }
     bool wantsRepeat(Action) const override { return false; }
     bool handle(const ActionEvent&) override { return true; }
     int redrawAfterMs() const override { return 33; }
@@ -77,7 +78,7 @@ private:
         app.settings.controlsJson = controlsToJson(config);
         app.saveSettings();
         app.closeOverlay();
-        app.toast("Botões identificados", false);
+        app.toast("Botões identificados", Tone::Ok);
     }
 
     AppContext& app;

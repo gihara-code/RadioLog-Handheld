@@ -77,7 +77,7 @@ public:
         }
         else if (row == Defaults) {
             store(ControlConfig());
-            app.toast("Controles restaurados", false);
+            app.toast("Controles restaurados", Tone::Ok);
         }
         else { change(row, 1); }
         return true;
@@ -198,7 +198,7 @@ private:
         }
         if (nowMs() >= deadline) {
             mode = Mode::List;
-            app.toast("Captura cancelada", false);
+            app.toast("Captura cancelada", Tone::Ok);
         }
     }
 
@@ -206,15 +206,15 @@ private:
         mode = Mode::List;
         auto has = [&](Button b) { return collected[(size_t)b]; };
         if (has(Button::Up) || has(Button::Down) || has(Button::Left) || has(Button::Right)) {
-            app.toast("O direcional não pode ser usado em outra função", true);
+            app.toast("O direcional não pode ser usado em outra função", Tone::Warn);
             return;
         }
         if (has(Button::Select) && has(Button::Start)) {
-            app.toast("SELECT + START é reservado para sair", true);
+            app.toast("SELECT + START é reservado para sair", Tone::Warn);
             return;
         }
         if (has(Button::L1) && has(Button::R1)) {
-            app.toast("L1 + R1 é reservado para restaurar", true);
+            app.toast("L1 + R1 é reservado para restaurar", Tone::Warn);
             return;
         }
         ControlConfig config = kit::controls();
@@ -225,12 +225,12 @@ private:
         }
         const Status status = bindAction(config, target, first);
         if (!status) {
-            app.toast(status.message, true);
+            app.toast(status.message, Tone::Warn);
             return;
         }
         store(config);
         if (other) {
-            app.toast(std::string("Trocado: ") + actionLabel(*other) + " ficou em " + buttonLabel(old), false);
+            app.toast(std::string("Trocado: ") + actionLabel(*other) + " ficou em " + buttonLabel(old), Tone::Ok);
         }
     }
 

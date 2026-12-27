@@ -163,7 +163,7 @@ private:
         app.settings.recordingsFolder = path;
         app.saveSettings();
         app.closeOverlay();
-        app.toast("Pasta das gravações alterada", false);
+        app.toast("Pasta das gravações alterada", Tone::Ok);
     }
 
     AppContext& app;

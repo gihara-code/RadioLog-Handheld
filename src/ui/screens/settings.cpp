@@ -72,7 +72,7 @@ public:
         if (left <= 0 && !closing) {
             closing = true;
             app.closeOverlay();
-            app.toast("Tamanho anterior restaurado", false);
+            app.toast("Tamanho anterior restaurado", Tone::Ok);
             return;
         }
         const float title = widgets::lineHeight(theme::Font::Title);
@@ -114,11 +114,11 @@ public:
         if (event.action != Action::Confirm) { return false; }
         if (list.selected == 0) {
             measure(true);
-            app.toast("Ondas em cache apagadas", false);
+            app.toast("Ondas em cache apagadas", Tone::Ok);
         }
         else if (list.selected == 1) {
             app.requestScan();
-            app.toast("Atualizando a biblioteca", false);
+            app.toast("Atualizando a biblioteca", Tone::Ok);
         }
         else { rebuild(); }
         return true;
@@ -162,11 +162,11 @@ private:
     // recordings.jsonl refeito a partir dos JSON, so sem gravacao ativa.
     void rebuild() {
         if (!app.view || !app.view->complete || !app.view->folderAvailable) {
-            app.toast("Aguarde a biblioteca terminar de carregar", true);
+            app.toast("Aguarde a biblioteca terminar de carregar", Tone::Warn);
             return;
         }
         if (app.view->activeRecordingPresent) {
-            app.toast("Há uma gravação em andamento", true);
+            app.toast("Há uma gravação em andamento", Tone::Warn);
             return;
         }
         auto result = std::make_shared<IndexUpdate>(IndexUpdate::Failed);
@@ -176,10 +176,10 @@ private:
             [result, folder](const std::atomic<bool>&) { *result = rebuildIndex(folder); },
             [context, result] {
                 switch (*result) {
-                    case IndexUpdate::Updated: context->toast("Índice reconstruído", false); break;
-                    case IndexUpdate::NothingToDo: context->toast("O índice já estava em dia", false); break;
-                    case IndexUpdate::Deferred: context->toast("Índice em uso; tente de novo", true); break;
-                    case IndexUpdate::Failed: context->toast("Não foi possível gravar o índice", true); break;
+                    case IndexUpdate::Updated: context->toast("Índice reconstruído", Tone::Ok); break;
+                    case IndexUpdate::NothingToDo: context->toast("O índice já estava em dia", Tone::Ok); break;
+                    case IndexUpdate::Deferred: context->toast("Índice em uso; tente de novo", Tone::Warn); break;
+                    case IndexUpdate::Failed: context->toast("Não foi possível gravar o índice", Tone::Error); break;
                 }
             });
     }
@@ -368,7 +368,7 @@ private:
             if (next < 0 || next >= count) {
                 if (direction > 0 && display.width < 1800) {
                     app.toast(display.width < 1200 ? "Amplo exige tela de 1200 px de largura"
-                                                   : "Full HD exige tela de 1800 px de largura", false);
+                                                   : "Full HD exige tela de 1800 px de largura", Tone::Warn);
                 }
                 return;
             }

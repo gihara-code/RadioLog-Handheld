@@ -19,51 +19,6 @@ int64_t clockMs() {
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// Quebra em linhas pela largura; o excesso de uma palavra longa e cortado em
-// caracteres inteiros.
-std::vector<std::string> wrap(const std::string& value, theme::Font font, float width) {
-    std::vector<std::string> lines;
-    std::string line;
-    auto fits = [&](const std::string& s) { return widgets::textWidth(font, s) <= width; };
-    size_t pos = 0;
-    while (pos < value.size()) {
-        const char c = value[pos];
-        if (c == '\n') {
-            lines.push_back(line);
-            line.clear();
-            pos++;
-            continue;
-        }
-        size_t end = value.find_first_of(" \n", pos + (c == ' ' ? 1 : 0));
-        if (end == std::string::npos) { end = value.size(); }
-        const std::string word = value.substr(pos, end - pos);
-        pos = end;
-        if (fits(line + word)) {
-            line += word;
-            continue;
-        }
-        if (!line.empty()) {
-            lines.push_back(line);
-            line.clear();
-        }
-        size_t start = word.find_first_not_of(' ');
-        if (start == std::string::npos) { continue; }
-        for (size_t i = start; i < word.size();) {
-            size_t next = i + 1;
-            while (next < word.size() && ((unsigned char)word[next] & 0xC0) == 0x80) { next++; }
-            const std::string piece = word.substr(i, next - i);
-            if (!line.empty() && !fits(line + piece)) {
-                lines.push_back(line);
-                line.clear();
-            }
-            line += piece;
-            i = next;
-        }
-    }
-    if (!line.empty()) { lines.push_back(line); }
-    return lines;
-}
-
 enum class Mark { Diamond, Square, Circle, Down, Up, Cross, Ring };
 
 Mark markOf(const std::string& type, uint32_t& color) {
@@ -231,7 +186,7 @@ float DetailsView::bannerHeight(float width) const {
     const std::string text = banner(color);
     if (text.empty()) { return 0; }
     const theme::Metrics& m = kit::metrics();
-    const size_t lines = std::min<size_t>(2, wrap(text, theme::Font::Meta, width - 2 * m.space[2]).size());
+    const size_t lines = std::min<size_t>(2, kit::wrap(text, theme::Font::Meta, width - 2 * m.space[2]).size());
     return lines * widgets::lineHeight(theme::Font::Meta) + m.space[1];
 }
 
@@ -243,7 +198,7 @@ void DetailsView::drawBanner(const Rect& rect) const {
     widgets::fill(rect, theme::BG_ROW, m.radiusSm);
     widgets::fill({ rect.x, rect.y, m.focusBar, rect.h }, color);
     const Rect inner = kit::inset(rect, m.space[2], m.space[0]);
-    const std::vector<std::string> lines = wrap(text, theme::Font::Meta, inner.w);
+    const std::vector<std::string> lines = kit::wrap(text, theme::Font::Meta, inner.w);
     const float height = widgets::lineHeight(theme::Font::Meta);
     for (size_t i = 0; i < lines.size() && i < 2; i++) {
         widgets::text({ inner.x, inner.y + i * height, inner.w, height }, theme::Font::Meta, theme::TEXT, lines[i]);
@@ -302,7 +257,7 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
     const float meta = widgets::lineHeight(theme::Font::Meta) + m.space[0] / 2;
 
     auto text = [&](const std::string& value, uint32_t color, theme::Font font) {
-        for (const std::string& line : wrap(value, font, width)) {
+        for (const std::string& line : kit::wrap(value, font, width)) {
             Block block;
             block.value = line;
             block.color = color;
@@ -329,7 +284,7 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
             return;
         }
         out.push_back(block);
-        for (const std::string& line : wrap(value, theme::Font::Body, width - m.gap)) {
+        for (const std::string& line : kit::wrap(value, theme::Font::Body, width - m.gap)) {
             Block more;
             more.kind = Block::Kind::Text;
             more.value = line;

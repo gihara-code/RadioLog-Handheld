@@ -40,6 +40,9 @@ struct Hint {
 
 enum class ScreenId { Library, Sessions, Player, Details, Annotations, Filters, Settings };
 
+// Barra lateral do aviso: sucesso/informacao, recusa ou erro.
+enum class Tone { Ok, Warn, Error };
+
 class IScreen;
 
 struct Route {
@@ -70,7 +73,8 @@ struct AppContext {
     std::function<void(const Route&)> navigate;
     std::function<void()> back;
     std::function<void()> requestRedraw;
-    std::function<void(const std::string&, bool isError)> toast;
+    // Ocupa o lugar do rodape ate trocar de tela ou o proximo botao com efeito.
+    std::function<void(const std::string&, Tone)> toast;
     std::function<void()> requestScan;
     std::function<void()> saveSettings;
     // Teclado virtual modal; done(nullopt) = cancelado.

@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 // Complemento aditivo de screen.h e widgets.h para as telas (WP6/WP7): ganchos
 // opcionais do shell, servicos e pecas que os dois headers nao trazem.
@@ -23,6 +24,7 @@ public:
     virtual std::string menuTarget() const { return {}; } // metadataFile do item focado (START)
     // false: SELECT+A/setas/X nao sao interceptados (teclado, exclusao).
     virtual bool allowsGlobalCombos() const { return true; }
+    virtual bool hidesToast() const { return false; } // nada por cima do assistente
 };
 
 // Implementado pelo WP7 em keyboard.cpp; o shell usa em AppContext::editText.
@@ -77,6 +79,8 @@ void triangle(const Rect& box, Dir dir, uint32_t color);
 void playIcon(const Rect& box, uint32_t color);
 void pauseIcon(const Rect& box, uint32_t color);
 void userDot(float x, float centerY);       // marca de dado anotado pelo usuario
+// Linhas que cabem em width; palavra longa e cortada em caracteres inteiros.
+std::vector<std::string> wrap(const std::string& value, theme::Font font, float width);
 // Quebra em linhas; a ultima ganha reticencias. Devolve a altura usada.
 float paragraph(const Rect& rect, theme::Font font, uint32_t color, const std::string& value, int maxLines,
     widgets::Align align = widgets::Align::Left);

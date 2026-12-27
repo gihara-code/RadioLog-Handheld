@@ -156,7 +156,7 @@ private:
 
     void write(const Annotation& annotation) {
         const Status status = app.annotations.put(annotation);
-        if (!status) { app.toast(status.message, true); }
+        if (!status) { app.toast(status.message, Tone::Error); }
         app.requestRedraw();
     }
 
@@ -261,7 +261,7 @@ private:
         write(after);
         undo = Undo{ field, before };
         const Button button = buttonFor(kit::controls(), Action::Filter);
-        app.toast(std::string("Campo limpo: ") + LABELS[field] + " \xC2\xB7 " + buttonLabel(button) + " desfaz", false);
+        app.toast(std::string("Campo limpo: ") + LABELS[field] + " \xC2\xB7 " + buttonLabel(button) + " desfaz", Tone::Ok);
     }
 
     // Copia emissora, pais e idioma da ultima anotada, so nos campos vazios.
@@ -280,12 +280,12 @@ private:
             copy(a.language, last->language, "idioma");
         }
         if (copied.empty()) {
-            app.toast("Nada para copiar", false);
+            app.toast("Nada para copiar", Tone::Warn);
             return;
         }
         undo.reset();
         write(a);
-        app.toast("Copiado: " + copied, false);
+        app.toast("Copiado: " + copied, Tone::Ok);
     }
 
     void neighbour(int direction) {
@@ -302,7 +302,7 @@ private:
                 return;
             }
         }
-        app.toast(direction > 0 ? "Não há próxima gravação" : "Não há gravação anterior", false);
+        app.toast(direction > 0 ? "Não há próxima gravação" : "Não há gravação anterior", Tone::Warn);
     }
 
     void load(const RecordingSummary& item) {

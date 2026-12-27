@@ -419,6 +419,51 @@ void userDot(float x, float centerY) {
     dot(x + r, centerY, r, theme::USER);
 }
 
+// Quebra em linhas pela largura; o excesso de uma palavra longa e cortado em
+// caracteres inteiros.
+std::vector<std::string> wrap(const std::string& value, theme::Font font, float width) {
+    std::vector<std::string> lines;
+    std::string line;
+    auto fits = [&](const std::string& s) { return widgets::textWidth(font, s) <= width; };
+    size_t pos = 0;
+    while (pos < value.size()) {
+        const char c = value[pos];
+        if (c == '\n') {
+            lines.push_back(line);
+            line.clear();
+            pos++;
+            continue;
+        }
+        size_t end = value.find_first_of(" \n", pos + (c == ' ' ? 1 : 0));
+        if (end == std::string::npos) { end = value.size(); }
+        const std::string word = value.substr(pos, end - pos);
+        pos = end;
+        if (fits(line + word)) {
+            line += word;
+            continue;
+        }
+        if (!line.empty()) {
+            lines.push_back(line);
+            line.clear();
+        }
+        size_t start = word.find_first_not_of(' ');
+        if (start == std::string::npos) { continue; }
+        for (size_t i = start; i < word.size();) {
+            size_t next = i + 1;
+            while (next < word.size() && ((unsigned char)word[next] & 0xC0) == 0x80) { next++; }
+            const std::string piece = word.substr(i, next - i);
+            if (!line.empty() && !fits(line + piece)) {
+                lines.push_back(line);
+                line.clear();
+            }
+            line += piece;
+            i = next;
+        }
+    }
+    if (!line.empty()) { lines.push_back(line); }
+    return lines;
+}
+
 float paragraph(const Rect& rect, theme::Font font, uint32_t color, const std::string& value, int maxLines,
     widgets::Align align) {
     const float size = sizeOf(font), height = widgets::lineHeight(font);

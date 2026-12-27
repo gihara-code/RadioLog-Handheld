@@ -251,7 +251,7 @@ private:
                     const bool deleted = result->outcome == DeleteOutcome::Deleted
                         || result->outcome == DeleteOutcome::DeletedIndexPending;
                     if (deleted) {
-                        context->toast("Excluída \xC2\xB7 " + formatBytes(plan.bytesFreed) + " liberados", false);
+                        context->toast("Excluída \xC2\xB7 " + formatBytes(plan.bytesFreed) + " liberados", Tone::Ok);
                         if (shared->open) { context->closeOverlay(); }
                         kit::forgetItem(name);
                         return;

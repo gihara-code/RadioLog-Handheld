@@ -79,7 +79,7 @@ public:
         switch (event.action) {
             case Action::Confirm:
                 if (const RecordingSummary* item = firstOf(session, true)) { openPlayer(app, *item); }
-                else if (const RecordingSummary* any = firstOf(session, false)) { openPlayer(app, *any); }
+                else if (const RecordingSummary* any = firstOf(session, false)) { openDetails(*any); }
                 return true;
             case Action::Annotate:
                 if (const RecordingSummary* item = firstOf(session, false)) { openAnnotations(app, *item); }
@@ -124,13 +124,13 @@ public:
         std::vector<Hint> out;
         if (inParts) {
             const RecordingSummary* item = focusedPart();
-            if (item && playable(*item)) { out.push_back({ Action::Confirm, "Tocar daqui" }); }
+            if (item) { out.push_back({ Action::Confirm, playable(*item) ? "Tocar daqui" : "Detalhes" }); }
             if (item && !item->recordingId.empty()) { out.push_back({ Action::Annotate, "Anotar" }); }
             out.push_back({ Action::Back, "Voltar" });
             out.push_back({ Action::Menu, "Menu" });
             return out;
         }
-        if (firstOf(current(), true)) { out.push_back({ Action::Confirm, "Tocar" }); }
+        out.push_back({ Action::Confirm, firstOf(current(), true) ? "Tocar" : "Detalhes" });
         out.push_back({ Action::Filter, "Filtrar" });
         out.push_back({ Action::Right, "Partes" });
         out.push_back({ Action::Menu, "Menu" });
@@ -138,6 +138,10 @@ public:
     }
 
 private:
+    void openDetails(const RecordingSummary& item) {
+        app.navigate({ ScreenId::Details, item.metadataFile, item.sessionId });
+    }
+
     static std::string keyOf(const CatalogSnapshot& view, const Session& session) {
         if (!session.sessionId.empty() || session.items.empty()) { return session.sessionId; }
         return view.items[session.items.front()].metadataFile;
@@ -208,7 +212,15 @@ private:
         const Session* session = current();
         if (!session) { return; }
         if (!touched) {
-            list.selected = list.first = 0;
+            list.first = 0;
+            list.selected = 0;
+            for (size_t i = 0; i < shown.size(); i++) {
+                if (firstOf(&sessions[shown[i]], true)) {
+                    list.selected = i;
+                    break;
+                }
+            }
+            list.clamp(shown.size(), visible);
             return;
         }
         if (keyOf(*view, *session) == focusKey) { return; }
@@ -269,7 +281,8 @@ private:
             case Action::Back:
             case Action::Left: inParts = false; return true;
             case Action::Confirm:
-                if (item) { openPlayer(app, *item); }
+                if (item && playable(*item)) { openPlayer(app, *item); }
+                else if (item) { openDetails(*item); }
                 return true;
             case Action::Annotate:
                 if (item) { openAnnotations(app, *item); }
@@ -381,7 +394,7 @@ private:
         const UiProfile profile = kit::profile();
         const float header = profile == UiProfile::FullHd ? 60 : profile == UiProfile::Wide ? 40 : 32;
         const std::string count = countText(shown.size()) + (shown.size() == 1 ? " sessão" : " sessões");
-        summaryLine(app, kit::takeTop(area, header), count + " · " + querySummary(app.query));
+        summaryLine(app, kit::takeTop(area, header), countLine(app, count) + " · " + querySummary(app.query));
 
         const float step = m.rowList;
         visible = std::max<size_t>(1, (size_t)(area.h / step));

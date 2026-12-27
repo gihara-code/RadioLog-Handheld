@@ -12,6 +12,9 @@
 namespace radiolog::screens {
 
 std::string countText(size_t value);                    // "2.340"
+std::string countLine(const AppContext& app, const std::string& count); // + " · n com problema"
+// Primeira posicao de results que toca; 0 se nenhuma.
+size_t firstPlayable(const AppContext& app);
 float starsWidth();                                     // das cinco estrelas
 std::string whenText(const RecordingSummary& item);     // "26/12/26 12:44" ou ""
 std::string querySummary(const Query& query);           // "Data, recentes · WFM"
