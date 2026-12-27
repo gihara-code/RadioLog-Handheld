@@ -66,7 +66,7 @@ commit=$(git rev-parse HEAD 2>/dev/null || echo "desconhecido (compilado sem git
 [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] || commit="$commit (com alteracoes locais)"
 mkdir -p "$stage/radiolog/source"
 source_list | LC_ALL=C sort -z |
-    tar --null --files-from=- --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$epoch" \
+    tar --null --no-recursion --files-from=- --owner=0 --group=0 --numeric-owner --mtime="@$epoch" \
         --mode='u+rwX,go+rX,go-w' --transform="s,^,radiolog-$version/," -cf - |
     gzip -n9 >"$stage/radiolog/source/radiolog-$version-src.tar.gz"
 sed -i "s/VERSAO/$version/" "$licenses/NOTICE.txt"
