@@ -142,3 +142,24 @@ A API disponível em compilação é a do SDL 2.0.9: não usar funções mais no
 Validado no RG35XX H em 2026-12-26, só com prefixo temporário em `/tmp` e o esqueleto de janela do WP0 no lugar do app: instalar, atualizar, recusar pacote corrompido, recusar instalar com o app aberto, instância única, encerramento por TERM no launcher, desinstalar, `--purge` (inclusive a recusa com exclusão pendente), `deploy.sh` e `collect.sh`.
 
 Falta validar: início pelo menu Ports, launcher com vídeo Wayland na tela, `--measure` com o app real e `ui-shots.sh`.
+
+## Integração no RG35XX H (2026-12-26)
+
+Instalado em `/storage/roms/ports` com `tools/deploy.sh`; aparece em Ports depois de `GET http://127.0.0.1:1234/reloadgames` (API local do EmulationStation). `POST /launch` com o caminho do `.sh` abre o app pelo mesmo caminho do menu, e o EmulationStation fica sem reagir aos botões enquanto o app roda.
+
+Os botões foram injetados escrevendo `input_event` em `/dev/input/event3`; os analógicos precisam de reinjeção contínua, porque o driver relê o ADC. Capturas com `grim`, em `screenshots/device-*.png`, todas com dados sintéticos.
+
+| Item | Resultado |
+|---|---|
+| Abrir pelo Ports, fechar com `SELECT`+`START` | passou |
+| Todos os botões e os dois analógicos (testador) | passou |
+| Remapeamento, restauração por `L1`+`R1`, assistente A/X com respostas trocadas | passou |
+| Biblioteca, sessões, partes, detalhes, player, eventos, filtros, anotações, teclado, SINPO, menu, CSV, configurações | passou |
+| WAV, MP3, FLAC: tocar, pausar, buscar, velocidade, marcadores, sequência de 3 partes | passou |
+| Exclusão em cópia sintética, com índice adiado por gravação ativa e concluído depois | passou |
+| Anotações e ajustes após fechar, atualizar e reiniciar o aparelho | passou (sha256 iguais) |
+| Gravações reais (lista, tamanho, mtime, sha256) antes e depois | inalteradas |
+| Suspensão e retomada | **não testado**: o RTC não expõe `wakealarm` e não há `rtcwake`, então o retorno não era garantido |
+| R36S, X55, Air X | **não testado** |
+
+Atalhos do sistema (`/usr/bin/input_sense`): `L1` é o modificador; `L1`+`X`/`Y`/`A` abrem ferramentas e `L1`+`SELECT`+`START` força o encerramento.

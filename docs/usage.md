@@ -38,6 +38,8 @@ Tudo é feito pelos botões. O rodapé de cada tela mostra o que cada botão faz
 
 No Player, `SELECT` + cima/baixo aplica zoom na forma de onda.
 
+No ROCKNIX, `L1` também é o modificador dos atalhos do próprio sistema: apertar `A`, `X` ou `Y` **enquanto** `L1` está segurado abre captura de tela, MangoHud ou o guia do sistema, e `L1` + `SELECT` + `START` força o encerramento. No app, aperte um de cada vez.
+
 O direcional repete quando segurado; a busca acelera. Os analógicos são opcionais: o esquerdo rola listas e busca, o direito faz busca fina e zoom.
 
 ## Player
