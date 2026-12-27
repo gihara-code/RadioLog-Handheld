@@ -661,13 +661,14 @@ Status DeletionService::recover(const std::string& folderPath, bool activeRecord
         if (!parsed) { continue; }
         Entry e = *parsed;
         const bool current = e.folder == wanted;
-        auto wait = [&](const char* why) {
-            if (pending.empty()) { pending = std::string(why) + " em " + e.folder + ": " + e.metadata; }
+        // A pasta vem primeiro: o aviso e cortado na tela pequena.
+        auto wait = [&]() {
+            if (pending.empty()) { pending = "Exclusão pendente: " + e.folder + " (" + e.metadata + ")"; }
             else { ++others; }
         };
         Folder folder(e.folder);
         if (folder.fd < 0) {
-            if (current || e.phase != "index") { wait("Exclusão pendente (pasta indisponível)"); }
+            if (current || e.phase != "index") { wait(); }
             continue;
         }
         // Em outra pasta nao se sabe se ha gravacao ativa: o JSONL espera.
@@ -681,17 +682,17 @@ Status DeletionService::recover(const std::string& folderPath, bool activeRecord
         bool leftovers = folder.exists(e.metadata + TRASH) || (!e.audio.empty() && folder.exists(e.audio + TRASH));
         if (e.phase == "prepared") {
             if (restore(folder, e)) { done(); }
-            else { wait("Uma exclusão interrompida ainda não pôde ser desfeita"); }
+            else { wait(); }
         }
         else if (!leftovers && folder.exists(e.metadata)) {
             // Desfeita antes, ou a gravacao foi restaurada depois: nada a apagar.
             // Em "committed", so na pasta certa: em outra, o resto ficaria orfao.
             if (e.phase == "index" || sameFolder(folder, e)) { done(); }
-            else { wait("Exclusão pendente (a pasta parece outra)"); }
+            else { wait(); }
         }
         else if (e.phase == "committed") {
             if (finish(dataDir, annotations, folder, e, active, Faults()) == Finish::Stuck) {
-                wait("Uma exclusão ainda não pôde ser concluída");
+                wait();
             }
         }
         else {

@@ -265,6 +265,9 @@ void App::requestScan() {
             catalog->scan(cancel, [this] { platform->wake(); });
             const CatalogPtr after = catalog->snapshot();
             if (!cancel && after->complete && after->folderAvailable) {
+                // Na 1a varredura ainda nao se sabia se havia gravacao ativa:
+                // agora as linhas pendentes do indice podem sair.
+                if (!before->complete && !after->activeRecordingPresent) { *recovered = deletion->recover(folder, false); }
                 std::vector<std::string> ids;
                 ids.reserve(after->items.size());
                 for (const RecordingSummary& item : after->items) {
