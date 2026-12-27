@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 namespace radiolog {
@@ -131,6 +132,19 @@ Status syncDirectory(const std::string& path) {
         return systemFailure("Não foi possível sincronizar a pasta", path);
     }
     return Status::success();
+}
+
+bool hasStableInodes(const std::string& path) {
+    struct statfs info;
+    if (::statfs(path.c_str(), &info) != 0) { return false; }
+    switch ((uint32_t)info.f_type) {
+    case 0x4d44u:           // vfat
+    case 0x2011bab0u:       // exfat
+    case 0x65735546u:       // fuse (exfat/ntfs em espaco de usuario)
+        return false;
+    default:
+        return true;
+    }
 }
 
 Status makeDirectories(const std::string& path) {

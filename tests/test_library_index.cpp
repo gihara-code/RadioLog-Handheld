@@ -186,7 +186,7 @@ TEST_CASE("FolderWatch avisa sobre .json e junta rajadas") {
     CHECK_FALSE(watch.watch(dir.file("nada")));
     REQUIRE(watch.watch(dir.path));
     CHECK_FALSE(watch.changed());
-    wp1::put(dir.file("a.wav"), "x");
+    wp1::put(dir.file("a.txt"), "x");
     wp1::put(dir.file(INDEX_FILE), "x");
     CHECK_FALSE(watch.changed());
     wp1::replaceFile(dir.file("a.json"), "{}");
@@ -196,4 +196,48 @@ TEST_CASE("FolderWatch avisa sobre .json e junta rajadas") {
     std::this_thread::sleep_for(std::chrono::milliseconds(2100));
     CHECK(watch.changed());                // o aviso ficou guardado
     CHECK_FALSE(watch.changed());
+}
+
+TEST_CASE("R1-06: pasta criada depois de watch passa a ser observada") {
+    wp1::TempDir dir;
+    std::string folder = dir.file("gravacoes");
+    FolderWatch watch;
+    CHECK_FALSE(watch.watch(folder));
+    CHECK_FALSE(watch.changed());
+    REQUIRE(::mkdir(folder.c_str(), 0755) == 0);
+    wp1::put(folder + "/a.json", "{}");
+    CHECK(watch.changed());
+}
+
+TEST_CASE("R1-06: pasta removida e recriada (cartao) volta a avisar") {
+    wp1::TempDir dir;
+    std::string folder = dir.file("gravacoes");
+    REQUIRE(::mkdir(folder.c_str(), 0755) == 0);
+    FolderWatch watch;
+    REQUIRE(watch.watch(folder));
+    REQUIRE(::rename(folder.c_str(), (folder + "-fora").c_str()) == 0);
+    REQUIRE(::mkdir(folder.c_str(), 0755) == 0);
+    CHECK(watch.changed());
+    std::this_thread::sleep_for(std::chrono::milliseconds(2100));
+    wp1::put(folder + "/a.json", "{}");
+    CHECK(watch.changed());
+}
+
+TEST_CASE("R1-06: audio que chega por ultimo avisa") {
+    wp1::TempDir dir;
+    FolderWatch watch;
+    REQUIRE(watch.watch(dir.path));
+    wp1::put(dir.file("a.wav"), "RIFF");
+    CHECK(watch.changed());
+}
+
+TEST_CASE("reconstrucao do indice nao troca o que nao mudou e adia com gravacao ativa") {
+    wp1::TempDir dir;
+    wp1::addRecording(dir.path, "um", wp1::sidecar("um", 1));
+    CHECK(rebuildIndex(dir.path) == IndexUpdate::Updated);
+    CHECK(rebuildIndex(dir.path) == IndexUpdate::NothingToDo);
+    nlohmann::json live = wp1::sidecar("dois", 2);
+    live["state"] = "recording";
+    wp1::addRecording(dir.path, "dois", live);
+    CHECK(rebuildIndex(dir.path) == IndexUpdate::Deferred);
 }

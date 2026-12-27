@@ -93,7 +93,7 @@ TEST_CASE("colunas, escape, ausentes, anotacoes e sem numero de serie") {
     auto rows = parseCsv(text);
     REQUIRE(rows.size() == 2);
     REQUIRE(rows[1].size() == rows[0].size());
-    CHECK(rows[0].size() == 74);
+    CHECK(rows[0].size() == 99);
     CHECK(column(rows, 1, "recording_id") == "id1");
     CHECK(column(rows, 1, "state") == "complete");
     CHECK(column(rows, 1, "audio_present") == "true");
@@ -151,4 +151,53 @@ TEST_CASE("cancelar ou encher o disco nao deixa arquivo pela metade") {
     CHECK(wp2::snapshot(s.dir.path) == before);
     s.catalog.folder = s.dir.file("nao-existe");
     CHECK_FALSE(s.run({ 0 }).status.ok);
+}
+
+TEST_CASE("R1-12: byte invalido no JSON sai no CSV") {
+    Setup s;
+    s.catalog.items.push_back(wp2::record(s.dir.path, "um", "id1"));
+    s.catalog.items.push_back(wp2::record(s.dir.path, "dois", "id2"));
+    std::string doc = wp2::read(s.dir.file("um.json"));
+    doc.insert(doc.find("NO BAND"), "\xff");
+    wp2::write(s.dir.file("um.json"), doc);
+    CsvResult r = s.run({ 0, 1 });
+    CHECK(r.rows == 2);
+    CHECK(r.skipped == 0);
+}
+
+TEST_CASE("R1-18 e R1-09: colunas do arquivo da estacao e anotacoes de excluidas") {
+    Setup s;
+    s.catalog.items.push_back(wp2::record(s.dir.path, "um", "id1"));
+    json doc = json::parse(wp2::read(s.dir.file("um.json")));
+    doc["audio"]["capture_gain_db"] = -12;
+    doc["signal"] = { { "snr_unit", "dB" }, { "snr_mean", 21 } };
+    doc["manual"] = { { "sinpo", { 4, 3, 4, 4, 3 } }, { "operator", "Fulano" } };
+    wp2::write(s.dir.file("um.json"), doc.dump());
+    Annotation a;
+    a.recordingId = "apagada";
+    a.station = "Antiga";
+    REQUIRE(s.notes.put(a).ok);
+    RecordingSummary gone;
+    gone.recordingId = "apagada";
+    gone.audioFile = "velha.wav";
+    gone.frequencyHz = 6000000;
+    s.notes.markDeleted(gone, 1000);
+    CsvResult r = exportCsv(s.catalog, s.source, s.notes, { 0 }, s.cancel, {}, true);
+    REQUIRE(r.status.ok);
+    CHECK(r.rows == 2);
+    auto rows = parseCsv(wp2::read(s.dir.file(r.fileName)));
+    REQUIRE(rows.size() == 3);
+    REQUIRE(rows[2].size() == rows[0].size());
+    CHECK(column(rows, 1, "capture_gain_db") == "-12");
+    CHECK(column(rows, 1, "snr_mean") == "21");
+    CHECK(column(rows, 1, "snr_unit") == "dB");
+    CHECK(column(rows, 1, "station_file_sinpo") == "[4,3,4,4,3]");
+    CHECK(column(rows, 1, "station_file_operator") == "Fulano");
+    CHECK(column(rows, 1, "deleted_utc") == "");
+    CHECK(column(rows, 2, "recording_id") == "apagada");
+    CHECK(column(rows, 2, "audio_file") == "velha.wav");
+    CHECK(column(rows, 2, "audio_present") == "false");
+    CHECK(column(rows, 2, "frequency_hz") == "6000000");
+    CHECK(column(rows, 2, "user_station") == "Antiga");
+    CHECK(column(rows, 2, "deleted_utc") == "1970-01-01T00:00:01.000Z");
 }

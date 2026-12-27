@@ -23,6 +23,8 @@ Opt<std::string> readFile(const std::string& path, size_t maxBytes = 8u << 20);
 // temporario no mesmo diretorio + fsync + rename + fsync do diretorio.
 Status writeFileAtomic(const std::string& path, const std::string& bytes);
 Status syncDirectory(const std::string& path);
+// Falso em FAT, exFAT e FUSE, onde o inode de um arquivo parado pode mudar.
+bool hasStableInodes(const std::string& path);
 Status makeDirectories(const std::string& path);
 // Subpastas visiveis em ordem alfabetica, para o seletor de pasta.
 std::vector<std::string> listDirectories(const std::string& path);

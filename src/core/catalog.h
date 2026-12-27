@@ -24,6 +24,12 @@ struct CatalogSnapshot {
 };
 using CatalogPtr = std::shared_ptr<const CatalogSnapshot>;
 
+// O que a ultima varredura leu de um JSON.
+struct DocumentFacts {
+    std::string audioFile;          // nome declarado
+    std::string recordingId;
+};
+
 struct ScanStats {
     int listed = 0;
     int parsed = 0;                 // JSON realmente relidos
@@ -47,6 +53,12 @@ public:
     ScanStats scan(const std::atomic<bool>& cancel, const std::function<void()>& onPublish);
 
     // Le o JSON completo agora (fonte da verdade), sem passar pelo cache.
+    // Verdadeiro so se o arquivo e o mesmo (tamanho, mtime, inode) de uma
+    // gravacao ja lida e parada; qualquer duvida manda reler.
+    bool known(const std::string& folder, const std::string& name, const FileStat& stat, DocumentFacts& out) const;
+    // So testes: trata a pasta como FAT.
+    void assumeUnstableInodes();
+
     Status loadDetails(const RecordingSummary& item, RecordingDetails& out) const;
 
 private:

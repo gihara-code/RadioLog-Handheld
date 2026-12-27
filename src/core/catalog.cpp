@@ -19,7 +19,7 @@ using nlohmann::json;
 
 namespace {
 
-    constexpr int CACHE_VERSION = 1;
+    constexpr int CACHE_VERSION = 2;
     constexpr size_t MAX_CACHE_BYTES = 64u << 20;
     // O SDR++ atualiza o JSON ativo a cada ~10 s.
     constexpr int64_t STALE_NS = 120ll * 1000000000;
@@ -47,7 +47,9 @@ namespace {
         RecordingSummary parsed;    // audioFile = nome declarado
         Audio audio;
 
-        bool sameStat(const FileStat& s) const { return size == s.size && mtimeNs == s.mtimeNs && inode == s.inode; }
+        bool sameStat(const FileStat& s, bool stableInode) const {
+            return size == s.size && mtimeNs == s.mtimeNs && (!stableInode || inode == s.inode);
+        }
     };
     using Entries = std::map<std::string, Entry>;
     using AudioFiles = std::unordered_map<std::string, FileStat>;
@@ -306,6 +308,7 @@ struct Catalog::Impl {
     uint64_t epoch = 0;             // muda a cada open()
     uint64_t generation = 0;
     bool dirty = false;             // cache em disco atrasado
+    bool unstableInodes = false;    // so testes
     std::shared_ptr<const Entries> entries = std::make_shared<Entries>();
     CatalogPtr current = std::make_shared<CatalogSnapshot>();
 
@@ -421,6 +424,7 @@ ScanStats Catalog::scan(const std::atomic<bool>& cancel, const std::function<voi
         return out;
     };
 
+    const bool stable = !impl->unstableInodes && hasStableInodes(folder);
     auto lastPublish = started;
     size_t done = 0;
     for (; done < documents.size() && !cancel; ++done) {
@@ -429,7 +433,9 @@ ScanStats Catalog::scan(const std::atomic<bool>& cancel, const std::function<voi
         Entry entry;
         bool changed = false;
         auto old = prior->find(name);
-        if (old != prior->end() && old->second.sameStat(stat)) {
+        // Sem inode, a gravacao ativa e sempre relida: FAT arredonda o mtime.
+        if (old != prior->end() && old->second.sameStat(stat, stable)
+            && (stable || old->second.parsed.state != RecordingState::Active)) {
             entry = old->second;
             ++stats.reused;
         }
@@ -502,6 +508,32 @@ ScanStats Catalog::scan(const std::atomic<bool>& cancel, const std::function<voi
     publish(std::move(snapshot));
     if (dirty) { saveCache(impl->cacheDir, folder, *next, orphans); }
     return finish();
+}
+
+bool Catalog::known(const std::string& folder, const std::string& name, const FileStat& stat, DocumentFacts& out) const {
+    std::shared_ptr<const Entries> entries;
+    bool stable;
+    {
+        std::lock_guard<std::mutex> lock(impl->mutex);
+        if (folder != impl->folder) { return false; }
+        entries = impl->entries;
+        stable = !impl->unstableInodes;
+    }
+    auto it = entries->find(name);
+    if (it == entries->end()) { return false; }
+    const Entry& e = it->second;
+    if (e.kind != ParseResult::Ok || e.parsed.state == RecordingState::Active
+        || !e.sameStat(stat, stable && hasStableInodes(folder))) {
+        return false;
+    }
+    out.audioFile = e.parsed.audioFile;
+    out.recordingId = e.parsed.recordingId;
+    return true;
+}
+
+void Catalog::assumeUnstableInodes() {
+    std::lock_guard<std::mutex> lock(impl->mutex);
+    impl->unstableInodes = true;
 }
 
 Status Catalog::loadDetails(const RecordingSummary& item, RecordingDetails& out) const {

@@ -89,7 +89,7 @@ namespace {
 
     // Anexa ao indice atual o que o SDR++ escreveu no arquivo antigo.
     bool appendTail(const std::string& path, std::string tail, bool wasTerminated) {
-        Descriptor out(::open(path.c_str(), O_RDWR | O_APPEND | O_CREAT | O_CLOEXEC, 0644));
+        Descriptor out(::open(path.c_str(), O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0644));
         if (out.fd < 0) { return false; }
         struct stat info;
         char last = '\n';
@@ -97,6 +97,48 @@ namespace {
         // Se o original terminava no meio de uma linha, a cauda e a continuacao dela.
         if (last != '\n' && wasTerminated && tail[0] != '\n') { tail.insert(0, 1, '\n'); }
         return writeAll(out.fd, tail) && ::fsync(out.fd) == 0;
+    }
+
+    enum class Replace { Done, Changed, Failed };
+
+    // Passos 3 a 6 do D7: "content" e o que havia no descritor antigo.
+    Replace replaceIndex(const std::string& folder, const std::string& path, const std::string& temporary, int old,
+        const struct stat& info, const std::string& content, const std::string& next) {
+        {
+            // Resto de uma queda, ou um link plantado: removido (nunca seguido).
+            if (::unlink(temporary.c_str()) != 0 && errno != ENOENT) { return Replace::Failed; }
+            Descriptor out(::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644));
+            if (out.fd < 0) { return Replace::Failed; }
+            // FAT e exFAT nao tem permissoes; a falha nao importa.
+            if (::fchmod(out.fd, info.st_mode & 0777) != 0) { errno = 0; }
+            if (!writeAll(out.fd, next) || ::fsync(out.fd) != 0) {
+                ::unlink(temporary.c_str());
+                return Replace::Failed;
+            }
+        }
+        struct stat now;
+        if (::stat(path.c_str(), &now) != 0 || now.st_ino != info.st_ino || (uint64_t)now.st_size != content.size()) {
+            ::unlink(temporary.c_str());
+            return Replace::Changed;
+        }
+        if (::rename(temporary.c_str(), path.c_str()) != 0) {
+            ::unlink(temporary.c_str());
+            return Replace::Failed;
+        }
+        syncDirectory(folder);
+
+        uint64_t seen = content.size();
+        bool terminated = content.empty() || content.back() == '\n';
+        for (int look = 0; look < 2; ++look) {
+            if (look) { std::this_thread::sleep_for(SECOND_LOOK); }
+            std::string tail;
+            if (!readFrom(old, seen, tail) || tail.empty()) { continue; }
+            // Falha ao anexar: faltara uma linha e o SDR++ refaz o indice.
+            if (!appendTail(path, tail, terminated)) { return Replace::Failed; }
+            seen += tail.size();
+            terminated = tail.back() == '\n';
+        }
+        return Replace::Done;
     }
 
 }
@@ -143,44 +185,19 @@ IndexUpdate removeIndexEntry(const std::string& folder, const IndexEntry& entry,
         if (!readFrom(old.fd, 0, content)) { return IndexUpdate::Failed; }
         if (filterLines(content, entry, kept) == 0) { return IndexUpdate::NothingToDo; }
 
-        {
-            Descriptor out(::open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644));
-            if (out.fd < 0) { return IndexUpdate::Failed; }
-            // FAT e exFAT nao tem permissoes; a falha nao importa.
-            if (::fchmod(out.fd, info.st_mode & 0777) != 0) { errno = 0; }
-            if (!writeAll(out.fd, kept) || ::fsync(out.fd) != 0) {
-                ::unlink(temporary.c_str());
-                return IndexUpdate::Failed;
-            }
+        switch (replaceIndex(folder, path, temporary, old.fd, info, content, kept)) {
+        case Replace::Changed: continue;
+        case Replace::Failed: return IndexUpdate::Failed;
+        case Replace::Done: return IndexUpdate::Updated;
         }
-        struct stat now;
-        if (::stat(path.c_str(), &now) != 0 || now.st_ino != info.st_ino || (uint64_t)now.st_size != content.size()) {
-            ::unlink(temporary.c_str());
-            continue;
-        }
-        if (::rename(temporary.c_str(), path.c_str()) != 0) {
-            ::unlink(temporary.c_str());
-            return IndexUpdate::Failed;
-        }
-        syncDirectory(folder);
-
-        uint64_t seen = content.size();
-        bool terminated = content.empty() || content.back() == '\n';
-        for (int look = 0; look < 2; ++look) {
-            if (look) { std::this_thread::sleep_for(SECOND_LOOK); }
-            std::string tail;
-            if (!readFrom(old.fd, seen, tail) || tail.empty()) { continue; }
-            // Falha ao anexar: faltara uma linha e o SDR++ refaz o indice.
-            if (!appendTail(path, tail, terminated)) { return IndexUpdate::Failed; }
-            seen += tail.size();
-            terminated = tail.back() == '\n';
-        }
-        return IndexUpdate::Updated;
     }
     return IndexUpdate::Deferred;
 }
 
-IndexUpdate rebuildIndex(const std::string& folder) {
+namespace {
+
+// O texto que o indice deve ter, segundo os JSON.
+IndexUpdate buildIndexText(const std::string& folder, std::string& text) {
     DIR* directory = ::opendir(folder.c_str());
     if (!directory) { return IndexUpdate::Failed; }
     std::vector<std::string> names;
@@ -223,13 +240,35 @@ IndexUpdate rebuildIndex(const std::string& folder) {
     std::vector<std::pair<std::pair<std::string, std::string>, const std::string*>> ordered;
     for (const auto& pair : entries) { ordered.push_back({ { pair.second.first, pair.first }, &pair.second.second }); }
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-    std::string text;
     for (const auto& line : ordered) { text += *line.second; }
+    return IndexUpdate::Updated;
+}
 
+}
+
+IndexUpdate rebuildIndex(const std::string& folder) {
     std::string path = joinPath(folder, INDEX_FILE);
-    Opt<std::string> current = readFile(path, MAX_INDEX_BYTES);
-    if (current && *current == text) { return IndexUpdate::NothingToDo; }
-    return writeFileAtomic(path, text) ? IndexUpdate::Updated : IndexUpdate::Failed;
+    std::string temporary = path + TEMPORARY_SUFFIX;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        // Antes de ler os JSON: o que o SDR++ anexar depois disso e percebido.
+        Descriptor old(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
+        if (old.fd < 0 && errno != ENOENT) { return IndexUpdate::Failed; }
+        struct stat info {};
+        std::string content, text;
+        if (old.fd >= 0 && (::fstat(old.fd, &info) != 0 || !S_ISREG(info.st_mode) || !readFrom(old.fd, 0, content))) {
+            return IndexUpdate::Failed;
+        }
+        IndexUpdate built = buildIndexText(folder, text);
+        if (built != IndexUpdate::Updated) { return built; }
+        if (old.fd < 0) { return writeFileAtomic(path, text) ? IndexUpdate::Updated : IndexUpdate::Failed; }
+        if (content == text) { return IndexUpdate::NothingToDo; }
+        switch (replaceIndex(folder, path, temporary, old.fd, info, content, text)) {
+        case Replace::Changed: continue;
+        case Replace::Failed: return IndexUpdate::Failed;
+        case Replace::Done: return IndexUpdate::Updated;
+        }
+    }
+    return IndexUpdate::Deferred;
 }
 
 }

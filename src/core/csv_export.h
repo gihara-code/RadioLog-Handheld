@@ -20,7 +20,8 @@ struct CsvResult {
 // UTF-8 sem BOM, virgula, CRLF, ponto decimal, unidade no nome da coluna,
 // ausente = campo vazio. Colunas em docs/interfaces.md. Bloqueia: JobQueue.
 CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const AnnotationStore& annotations,
-    const std::vector<size_t>& items, const std::atomic<bool>& cancel, const std::function<void(int done)>& progress);
+    const std::vector<size_t>& items, const std::atomic<bool>& cancel, const std::function<void(int done)>& progress,
+    bool includeDeleted = false);   // acrescenta as anotacoes de gravacoes excluidas
 
 std::string csvField(const std::string& value);
 

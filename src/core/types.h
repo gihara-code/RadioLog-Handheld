@@ -37,7 +37,7 @@ enum ItemWarning : uint32_t {
 struct RecordingSummary {
     std::string recordingId;
     std::string sessionId;
-    int part = 1;
+    int part = 0;                   // 0 = o JSON nao informa
     RecordingState state = RecordingState::Unknown;
     Opt<std::string> finalizationReason;
 
@@ -60,6 +60,10 @@ struct RecordingSummary {
     uint32_t warnings = WarnNone;
     Opt<uint64_t> declaredBytes;    // size_bytes do JSON
 };
+
+// Ordem das partes: as desconhecidas vao para o fim.
+inline int partOrder(int part) { return part > 0 ? part : 0x7fffffff; }
+inline std::string partLabel(int part) { return part > 0 ? std::to_string(part) : std::string("?"); }
 
 struct RecordingEvent {
     std::string type;               // tipos desconhecidos sao mantidos

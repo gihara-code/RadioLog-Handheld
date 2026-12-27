@@ -97,3 +97,12 @@ TEST_CASE("sessoes das fixtures") {
     CHECK(gap == 1);
     CHECK(rateChange == 1);
 }
+
+TEST_CASE("R1-17: parte desconhecida nao conta como duplicada nem como lacuna") {
+    CatalogSnapshot catalog;
+    catalog.items = { item("a", "s", 1, 1, 1.0), item("b", "s", 0, 2, 1.0), item("c", "s", 0, 3, 1.0) };
+    Session session = groupSessions(catalog)[0];
+    CHECK_FALSE(session.duplicateParts);
+    CHECK(session.missingParts.empty());
+    CHECK(session.items.front() == 0);
+}

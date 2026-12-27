@@ -264,6 +264,7 @@ std::string eventTitle(const RecordingEvent& event) {
         { "band_change", "Banda alterada" },
         { "bandwidth_change", "Filtro alterado" },
         { "gain_change", "Ganho alterado" },
+        { "capture_gain", "Ganho de gravação" },
         { "agc_change", "AGC alterado" },
         { "squelch_change", "Silenciador alterado" },
         { "stereo_change", "Estéreo alterado" },
@@ -312,6 +313,10 @@ std::string eventDescription(const RecordingEvent& event) {
         std::string out = ps ? *ps : "";
         if (pi) { out += (out.empty() ? "PI " : " · PI ") + *pi; }
         return out;
+    }
+    if (type == "capture_gain") {
+        const std::string* gain = eventField(event, "gain_db");
+        return gain ? *gain + " dB na captura" : "";
     }
     if (type == "overload") {
         const std::string* dropped = eventField(event, "dropped_samples");

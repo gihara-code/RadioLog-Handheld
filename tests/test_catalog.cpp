@@ -375,3 +375,46 @@ TEST_CASE("desempenho com 5000 gravacoes sinteticas") {
     CHECK(second.seconds < 60.0);
     CHECK(opening < 60.0);
 }
+
+TEST_CASE("R1-03: em FAT o inode novo nao rele o JSON") {
+    wp1::TempDir dir, cache;
+    wp1::addRecording(dir.path, "um", wp1::sidecar("um", 1));
+    Catalog catalog(cache.path);
+    catalog.assumeUnstableInodes();
+    catalog.open(dir.path);
+    scan(catalog);
+    struct stat info;
+    REQUIRE(::stat(dir.file("um.json").c_str(), &info) == 0);
+    wp1::replaceFile(dir.file("um.json"), wp1::get(dir.file("um.json")));
+    timespec times[2] = { info.st_mtim, info.st_mtim };
+    REQUIRE(::utimensat(AT_FDCWD, dir.file("um.json").c_str(), times, 0) == 0);
+    ScanStats stats = scan(catalog);
+    CHECK(stats.parsed == 0);
+    CHECK(stats.reused == 1);
+}
+
+// So com tests/fat_check.sh.
+TEST_CASE("FAT: depois de remontar nada e relido") {
+    const char* mount = std::getenv("RADIOLOG_FAT_MNT");
+    const char* image = std::getenv("RADIOLOG_FAT_IMG");
+    if (!mount || !image) { return; }
+    wp1::TempDir cache;
+    std::string folder = std::string(mount) + "/catalogo";
+    REQUIRE(::mkdir(folder.c_str(), 0755) == 0);
+    for (int i = 0; i < 20; ++i) {
+        std::string stem = "g" + std::to_string(i);
+        wp1::addRecording(folder, stem, wp1::sidecar(stem, i));
+    }
+    {
+        Catalog catalog(cache.path);
+        catalog.open(folder);
+        scan(catalog);
+    }
+    std::string again = "umount '" + std::string(mount) + "' && mount -t vfat -o loop '" + image + "' '" + mount + "'";
+    REQUIRE(std::system(again.c_str()) == 0);
+    Catalog catalog(cache.path);
+    catalog.open(folder);
+    ScanStats stats = scan(catalog);
+    CHECK(stats.parsed == 0);
+    CHECK(stats.reused == 20);
+}

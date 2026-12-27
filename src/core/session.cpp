@@ -31,7 +31,7 @@ std::vector<Session> groupSessions(const CatalogSnapshot& catalog) {
         std::sort(session.items.begin(), session.items.end(), [&](size_t a, size_t b) {
             const RecordingSummary& x = catalog.items[a];
             const RecordingSummary& y = catalog.items[b];
-            if (x.part != y.part) { return x.part < y.part; }
+            if (x.part != y.part) { return partOrder(x.part) < partOrder(y.part); }
             if (x.startUtcMs != y.startUtcMs) { return x.startUtcMs < y.startUtcMs; }
             return x.metadataFile < y.metadataFile;
         });
@@ -40,7 +40,7 @@ std::vector<Session> groupSessions(const CatalogSnapshot& catalog) {
         for (size_t index : session.items) {
             const RecordingSummary& item = catalog.items[index];
             // Sem sessao ou ilegivel: nao ha numero de parte confiavel.
-            if (!session.sessionId.empty()) {
+            if (!session.sessionId.empty() && item.part > 0) {
                 for (; expected < item.part && session.missingParts.size() < MAX_MISSING; ++expected) {
                     session.missingParts.push_back(expected);
                 }

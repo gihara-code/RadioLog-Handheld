@@ -1,6 +1,7 @@
 #include "core/metadata.h"
 #include "core/format.h"
 #include "core/fs_util.h"
+#include "core/json_read.h"
 
 #include <json.hpp>
 
@@ -13,20 +14,19 @@ namespace radiolog {
 
 using nlohmann::json;
 
+bool parseJsonTolerant(const std::string& text, json& out) {
+    out = json::parse(text, nullptr, false);
+    if (!out.is_discarded()) { return true; }
+    std::string clean = sanitizeUtf8(text);
+    if (clean == text) { return false; }
+    out = json::parse(clean, nullptr, false);
+    return !out.is_discarded();
+}
+
 namespace {
 
     const char* const SCHEMA = "sdrpp-handheld.recording";
     constexpr size_t MAX_EVENTS = 5000;
-
-    // Sem excecao. Bytes invalidos (ruido de RDS) viram U+FFFD em vez de perder o arquivo.
-    bool parseDocument(const std::string& text, json& out) {
-        out = json::parse(text, nullptr, false);
-        if (!out.is_discarded()) { return true; }
-        std::string clean = sanitizeUtf8(text);
-        if (clean == text) { return false; }
-        out = json::parse(clean, nullptr, false);
-        return !out.is_discarded();
-    }
 
     // Valor no caminho "a.b.c"; nullptr = ausente ou null.
     const json* find(const json& document, const char* path) {
@@ -124,6 +124,7 @@ namespace {
         { S::Recording, "audio.preroll_recorded_s", "Pré-gravação incluída", Kind::Number, 1, "s" },
         { S::Recording, "audio.peak_dbfs", "Pico do áudio", Kind::Number, 1, "dBFS" },
         { S::Recording, "audio.rms_dbfs", "Nível médio do áudio (RMS)", Kind::Number, 1, "dBFS" },
+        { S::Recording, "audio.capture_gain_db", "Ganho aplicado na gravação", Kind::Number, 0, "dB" },
         { S::Recording, "audio.clipped_samples", "Amostras saturadas", Kind::Number, 0, "" },
         { S::Recording, "audio.dropped_samples", "Amostras perdidas", Kind::Number, 0, "" },
         { S::Recording, "manual.rating", "Avaliação", Kind::Text, 0, "" },
@@ -244,6 +245,20 @@ namespace {
         return std::nullopt;
     }
 
+    // Lista ou objeto onde se esperava um valor simples: JSON compacto e curto.
+    std::string compact(const json& node) {
+        constexpr size_t LIMIT = 200;
+        std::string out = node.dump(-1, ' ', false, json::error_handler_t::replace);
+        if (out.size() > LIMIT) {
+            size_t end = LIMIT;
+            while (end > 0 && ((unsigned char)out[end] & 0xC0) == 0x80) { --end; }
+            out = out.substr(0, end) + "…";
+        }
+        return out;
+    }
+
+    bool hasContent(const json& node) { return (node.is_array() || node.is_object()) && !node.empty(); }
+
     std::string utcText(int64_t ms, int offsetMinutes) {
         time_t seconds = (time_t)(ms / 1000 - (ms % 1000 < 0 ? 1 : 0) + (int64_t)offsetMinutes * 60);
         std::tm parts{};
@@ -274,6 +289,11 @@ namespace {
         }
         const json* node = find(document, spec.key);
         if (!node) { return; }
+        if (hasContent(*node) && !(spec.kind == Kind::List && node->is_array())) {
+            out.raw = compact(*node);
+            out.value = out.raw;
+            return;
+        }
 
         if (spec.kind == Kind::List) {
             if (!node->is_array()) {
@@ -283,7 +303,7 @@ namespace {
             }
             std::string raw, shown;
             for (const json& item : *node) {
-                Opt<std::string> piece = scalar(item);
+                Opt<std::string> piece = hasContent(item) ? Opt<std::string>(compact(item)) : scalar(item);
                 if (!piece) { continue; }
                 if (!raw.empty()) {
                     raw += "; ";
@@ -418,7 +438,7 @@ ParseResult parseSummary(const std::string& content, const std::string& metadata
     out = RecordingSummary();
     out.metadataFile = metadataFile;
     json document;
-    if (!parseDocument(content, document)) {
+    if (!parseJsonTolerant(content, document)) {
         out.warnings = WarnUnreadable;
         return ParseResult::Corrupt;
     }
@@ -455,7 +475,7 @@ ParseResult parseSummary(const std::string& content, const std::string& metadata
     }
 
     out.sessionId = text(document, "session_id", bad).value_or("");
-    out.part = (int)integer(document, "part", 1, 1000000, bad).value_or(1);
+    out.part = (int)integer(document, "part", 1, 1000000, bad).value_or(0);
     std::string state = text(document, "state", bad).value_or("");
     if (state == "recording") { out.state = RecordingState::Active; }
     else if (state == "complete") { out.state = RecordingState::Complete; }
@@ -505,7 +525,7 @@ ParseResult parseDetails(const std::string& content, const RecordingSummary& sum
     out = RecordingDetails();
     out.summary = summary;
     json document;
-    if (!parseDocument(content, document)) { return ParseResult::Corrupt; }
+    if (!parseJsonTolerant(content, document)) { return ParseResult::Corrupt; }
     bool bad = false;
     if (!document.is_object() || text(document, "schema", bad).value_or("") != SCHEMA) { return ParseResult::NotARecording; }
     if (isUnsupportedVersion(document)) { return ParseResult::UnsupportedVersion; }

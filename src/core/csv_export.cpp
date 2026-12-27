@@ -1,6 +1,7 @@
 #include "core/csv_export.h"
 
 #include "core/fs_util.h"
+#include "core/json_read.h"
 
 #include <json.hpp>
 
@@ -34,15 +35,20 @@ namespace {
     const char* const HEADER =
         "recording_id,session_id,part,state,finalization_reason,audio_file,metadata_file,audio_present,"
         "format,size_bytes,start_utc,end_utc,utc_offset_minutes,duration_s,sample_rate_hz,channels,"
-        "bitrate_kbps,preroll_recorded_s,peak_dbfs,rms_dbfs,dropped_samples,"
+        "bitrate_kbps,preroll_recorded_s,peak_dbfs,rms_dbfs,dropped_samples,clipped_samples,capture_gain_db,"
         "frequency_hz,center_frequency_hz,band,mode,filter_bandwidth_hz,source,tuner_gain_db,ppm,"
-        "level_unit,level_min,level_max,level_mean,noise_floor_mean,snr_min_db,snr_max_db,snr_mean_db,"
-        "signal_losses,station_name,memory_name,callsign,country,language,service,transmission_type,"
+        "squelch_enabled,squelch_level_db,tuner_agc,rtl_agc,bias_tee,iq_sample_rate_hz,"
+        "level_unit,level_min,level_max,level_mean,noise_floor_min,noise_floor_max,noise_floor_mean,"
+        "snr_unit,snr_min,snr_max,snr_mean,signal_losses,audio_interruptions,"
+        "station_name,memory_name,callsign,country,language,service,transmission_type,"
         "rds_pi,rds_ps,rds_pty,rds_radiotext,dongle_product,dongle_tuner,device_model,"
+        "software_application,software_version,sdrpp_version,"
         "antenna_type,antenna_model,antenna_length_m,antenna_orientation,"
         "location_name,latitude,longitude,altitude_m,maidenhead,event_count,"
+        "station_file_station,station_file_locality,station_file_operator,station_file_equipment,"
+        "station_file_antenna,station_file_rating,station_file_sinpo,station_file_tags,station_file_comments,"
         "user_station,user_country,user_language,user_sinpo_s,user_sinpo_i,user_sinpo_n,user_sinpo_p,"
-        "user_sinpo_o,user_rating,user_tags,user_comments,user_updated_utc\r\n";
+        "user_sinpo_o,user_rating,user_tags,user_comments,user_updated_utc,deleted_utc\r\n";
 
     const json* lookup(const json& document, std::initializer_list<const char*> path) {
         const json* at = &document;
@@ -60,8 +66,9 @@ namespace {
         const json* value = lookup(document, path);
         if (!value) { return {}; }
         if (value->is_string()) { return value->get<std::string>(); }
-        if (value->is_number() || value->is_boolean()) { return value->dump(); }
-        return {};
+        if (value->is_null()) { return {}; }
+        if ((value->is_array() || value->is_object()) && value->empty()) { return {}; }
+        return value->dump(-1, ' ', false, json::error_handler_t::replace);
     }
 
     std::string isoUtc(int64_t ms) {
@@ -103,13 +110,15 @@ namespace {
         from({ "time", "end_utc" });
         from({ "time", "utc_offset_minutes" });
         from({ "time", "duration_s" });
-        for (const char* key : { "sample_rate_hz", "channels", "bitrate_kbps", "preroll_recorded_s", "peak_dbfs", "rms_dbfs", "dropped_samples" }) {
+        for (const char* key : { "sample_rate_hz", "channels", "bitrate_kbps", "preroll_recorded_s", "peak_dbfs", "rms_dbfs", "dropped_samples", "clipped_samples", "capture_gain_db" }) {
             from({ "audio", key });
         }
-        for (const char* key : { "tuned_frequency_hz", "center_frequency_hz", "band", "mode", "filter_bandwidth_hz", "source", "tuner_gain_db", "ppm" }) {
+        for (const char* key : { "tuned_frequency_hz", "center_frequency_hz", "band", "mode", "filter_bandwidth_hz", "source", "tuner_gain_db", "ppm",
+                 "squelch_enabled", "squelch_level_db", "tuner_agc", "rtl_agc", "bias_tee", "iq_sample_rate_hz" }) {
             from({ "rf", key });
         }
-        for (const char* key : { "level_unit", "level_min", "level_max", "level_mean", "noise_floor_mean", "snr_min", "snr_max", "snr_mean", "signal_losses" }) {
+        for (const char* key : { "level_unit", "level_min", "level_max", "level_mean", "noise_floor_min", "noise_floor_max",
+                 "noise_floor_mean", "snr_unit", "snr_min", "snr_max", "snr_mean", "signal_losses", "audio_interruptions" }) {
             from({ "signal", key });
         }
         for (const char* key : { "name", "memory_name", "callsign", "country", "language", "service", "transmission_type" }) {
@@ -120,12 +129,16 @@ namespace {
         from({ "receiver_hardware", "dongle", "product" });
         from({ "receiver_hardware", "dongle", "tuner" });
         from({ "receiver_hardware", "device_model" });
+        for (const char* key : { "application", "version", "sdrpp_version" }) { from({ "software", key }); }
         for (const char* key : { "type", "model", "length_m", "orientation" }) { from({ "antenna", key }); }
         std::string place = text(doc, { "location", "station_name" });
         add(!place.empty() ? place : text(doc, { "location", "locality" }));
         for (const char* key : { "latitude", "longitude", "altitude_m", "maidenhead" }) { from({ "location", key }); }
         const json* events = lookup(doc, { "events" });
         add(events && events->is_array() ? std::to_string(events->size()) : std::string());
+        for (const char* key : { "station", "locality", "operator", "equipment", "antenna", "rating", "sinpo", "tags", "comments" }) {
+            from({ "manual", key });
+        }
 
         Annotation a = note.value_or(Annotation());
         add(a.station.value_or(""));
@@ -138,6 +151,7 @@ namespace {
         add(tags);
         add(a.comments.value_or(""));
         add(note && a.updatedUtcMs ? isoUtc(a.updatedUtcMs) : std::string());
+        add(a.deletedUtcMs ? isoUtc(*a.deletedUtcMs) : std::string());
 
         std::string out;
         for (size_t i = 0; i < f.size(); ++i) {
@@ -164,7 +178,8 @@ namespace {
 }
 
 CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const AnnotationStore& annotations,
-    const std::vector<size_t>& items, const std::atomic<bool>& cancel, const std::function<void(int done)>& progress) {
+    const std::vector<size_t>& items, const std::atomic<bool>& cancel, const std::function<void(int done)>& progress,
+    bool includeDeleted) {
     (void)source;   // le o JSON direto: a coluna usa o valor original, nao o texto da tela
     CsvResult result;
     auto systemFailure = [&](int error) {
@@ -224,8 +239,8 @@ CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const
             if (isPlainFileName(item.metadataFile)) {
                 Opt<std::string> bytes = readFile(joinPath(catalog.folder, item.metadataFile));
                 if (bytes) {
-                    json parsed = json::parse(*bytes, nullptr, false);
-                    if (parsed.is_object()) {
+                    json parsed;
+                    if (parseJsonTolerant(*bytes, parsed) && parsed.is_object()) {
                         document = std::move(parsed);
                         readable = true;
                     }
@@ -244,6 +259,27 @@ CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const
             if (ok) { ++result.rows; }
         }
         if (progress) { progress(++done); }
+    }
+    // Anotacoes de gravacoes excluidas: so o que ficou registrado na exclusao.
+    if (ok && includeDeleted) {
+        for (const Annotation& note : annotations.deletedOnes()) {
+            if (cancel || !ok) { break; }
+            RecordingSummary item;
+            item.recordingId = note.recordingId;
+            json document = json::object();
+            if (note.deletedAudioFile) { document["audio_file"] = *note.deletedAudioFile; }
+            if (note.deletedStartUtcMs) { document["time"]["start_utc"] = isoUtc(*note.deletedStartUtcMs); }
+            if (note.deletedFrequencyHz) {
+                // Hz inteiros, como no JSON do SDR++ (sem "6000000.0").
+                double hz = *note.deletedFrequencyHz;
+                json& out = document["rf"]["tuned_frequency_hz"];
+                if (hz >= 0 && hz < 1e15 && hz == (double)(int64_t)hz) { out = (int64_t)hz; }
+                else { out = hz; }
+            }
+            if (note.deletedMode) { document["rf"]["mode"] = *note.deletedMode; }
+            ok = writeAll(fd, row(item, document, catalog.folder, note));
+            if (ok) { ++result.rows; }
+        }
     }
     if (ok) { ok = ::fsync(fd) == 0; }
     int error = errno;

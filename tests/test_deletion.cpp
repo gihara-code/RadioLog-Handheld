@@ -334,8 +334,6 @@ TEST_CASE("pasta ausente ou trocada: a recuperacao espera") {
     ::rmdir(s.dir.path.c_str());
     REQUIRE(::rename(away.c_str(), s.dir.path.c_str()) == 0);
     CHECK(s.service->recover("/outra/pasta", false).ok);
-    CHECK(s.journal());
-    CHECK(s.service->recover(s.dir.path, false).ok);
     CHECK_FALSE(s.journal());
     CHECK(wp2::exists(s.dir.file("um.json")));
     CHECK(wp2::exists(s.dir.file("um.wav")));
@@ -426,4 +424,163 @@ TEST_CASE("SDR++ anexando ao indice durante exclusoes: nenhuma linha some") {
     MESSAGE("linhas anexadas: " << written.load() << ", adiadas: " << pending);
     CHECK(lost == 0);
     CHECK(left == 0);
+}
+
+// --- revisao 01 ---
+
+TEST_CASE("R1-01: exclusao confirmada espera a pasta certa") {
+    Setup s;
+    auto item = s.add("um", "id1");
+    s.annotate("id1");
+    DeletePlan p = s.plan(item);
+    s.service->setFailurePoint(6);
+    CHECK(s.service->execute(p).outcome == DeleteOutcome::NeedsRecovery);
+    s.reopen();
+    std::string away = s.dir.path + "-fora";
+    REQUIRE(::rename(s.dir.path.c_str(), away.c_str()) == 0);
+    REQUIRE(::mkdir(s.dir.path.c_str(), 0755) == 0);
+    SUBCASE("pasta vazia (cartao nao montado)") {}
+    SUBCASE("outro cartao com os mesmos nomes") {
+        wp2::write(s.dir.file("um.json"), "{}");
+        wp2::write(s.dir.file("um.wav"), "outro");
+    }
+    auto other = wp2::snapshot(s.dir.path);
+    CHECK_FALSE(s.service->recover(s.dir.path, false).ok);
+    CHECK(s.journal());
+    CHECK(wp2::snapshot(s.dir.path) == other);
+    wp2::removeTree(s.dir.path);
+    REQUIRE(::rename(away.c_str(), s.dir.path.c_str()) == 0);
+    CHECK(s.service->recover(s.dir.path, false).ok);
+    CHECK_FALSE(s.journal());
+    CHECK(wp2::snapshot(s.dir.path) == std::map<std::string, std::string> { { "recordings.jsonl", "" } });
+}
+
+TEST_CASE("R1-02: a recuperacao alcanca a pasta antiga depois da troca") {
+    Setup s;
+    wp2::TempDir next;
+    auto item = s.add("um", "id1");
+    auto before = wp2::snapshot(s.dir.path);
+    DeletePlan p = s.plan(item);
+    s.service->setFailurePoint(3);
+    s.service->execute(p);
+    s.reopen();
+    CHECK(s.service->recover(next.path, false).ok);
+    CHECK(wp2::snapshot(s.dir.path) == before);
+    CHECK_FALSE(s.journal());
+}
+
+TEST_CASE("R1-02: pasta antiga sumida vira aviso com o caminho") {
+    Setup s;
+    wp2::TempDir next;
+    auto item = s.add("um", "id1");
+    DeletePlan p = s.plan(item);
+    s.service->setFailurePoint(3);
+    s.service->execute(p);
+    s.reopen();
+    std::string away = s.dir.path + "-fora";
+    REQUIRE(::rename(s.dir.path.c_str(), away.c_str()) == 0);
+    Status status = s.service->recover(next.path, false);
+    CHECK_FALSE(status.ok);
+    CHECK(status.message.find(s.dir.path) != std::string::npos);
+    CHECK(s.journal());
+    REQUIRE(::rename(away.c_str(), s.dir.path.c_str()) == 0);
+}
+
+// Como em FAT depois de o kernel descartar o inode: mesmo conteudo e mtime.
+static void newInode(const std::string& path) {
+    struct stat info;
+    REQUIRE(::stat(path.c_str(), &info) == 0);
+    wp2::write(path + ".novo", wp2::read(path));
+    timespec times[2] = { info.st_mtim, info.st_mtim };
+    REQUIRE(::utimensat(AT_FDCWD, (path + ".novo").c_str(), times, 0) == 0);
+    REQUIRE(::rename((path + ".novo").c_str(), path.c_str()) == 0);
+}
+
+TEST_CASE("R1-03: inode novo do JSON nao recusa a exclusao") {
+    Setup s;
+    auto item = s.add("um", "id1");
+    DeletePlan p = s.plan(item);
+    REQUIRE(p.allowed());
+    newInode(s.dir.file("um.json"));
+    CHECK(s.service->execute(p).outcome == DeleteOutcome::Deleted);
+}
+
+TEST_CASE("R1-11: audio trocado por outro do mesmo tamanho exige nova confirmacao") {
+    Setup s;
+    auto item = s.add("um", "id1");
+    DeletePlan p = s.plan(item);
+    REQUIRE(p.allowed());
+    wp2::write(s.dir.file("um.wav"), std::string(100, 'z'));
+    wp2::setAge(s.dir.file("um.wav"), 1800);
+    CHECK(s.service->execute(p).outcome == DeleteOutcome::Blocked);
+    CHECK(wp2::read(s.dir.file("um.wav")) == std::string(100, 'z'));
+}
+
+TEST_CASE("R1-04: link no temporario do indice nao alcanca o alvo") {
+    Setup s;
+    wp2::TempDir outside;
+    wp2::write(outside.file("alvo"), "precioso");
+    auto item = s.add("um", "id1");
+    s.add("dois", "id2");
+    REQUIRE(::symlink(outside.file("alvo").c_str(), s.dir.file("recordings.jsonl.radiolog.tmp").c_str()) == 0);
+    CHECK(s.remove(item).outcome == DeleteOutcome::Deleted);
+    CHECK(wp2::read(outside.file("alvo")) == "precioso");
+    struct stat info;
+    REQUIRE(::lstat(s.dir.file("recordings.jsonl").c_str(), &info) == 0);
+    CHECK(S_ISREG(info.st_mode));
+    CHECK(wp2::read(s.dir.file("recordings.jsonl")) == wp2::indexLine("dois", "id2"));
+}
+
+TEST_CASE("R1-05: depois da varredura so os JSON mudados sao abertos") {
+    Setup s;
+    Catalog catalog(s.data.path);
+    auto item = s.add("um", "id1");
+    for (int i = 2; i <= 40; ++i) { s.add("g" + std::to_string(i), "id" + std::to_string(i)); }
+    catalog.open(s.dir.path);
+    std::atomic<bool> cancel { false };
+    catalog.scan(cancel, {});
+    DeletionService service(s.data.path, *s.notes, &catalog);
+    REQUIRE(service.plan(s.dir.path, item).allowed());
+    CHECK(service.documentsRead() == 0);
+    // Um JSON mudado passa a usar o mesmo audio: tem de ser visto.
+    patch(s, "g2.json", "audio_file", "um.wav");
+    DeletePlan p = service.plan(s.dir.path, item);
+    CHECK(service.documentsRead() == 1);
+    CHECK(p.block == DeleteBlock::SharedAudio);
+    patch(s, "g2.json", "audio_file", "g2.wav");
+    p = service.plan(s.dir.path, item);
+    REQUIRE(p.allowed());
+    CHECK(service.execute(p).outcome == DeleteOutcome::Deleted);
+    CHECK(service.documentsRead() == 1);
+    cancel = true;
+    CHECK_FALSE(service.plan(s.dir.path, s.add("outra", "idx"), &cancel).allowed());
+}
+
+TEST_CASE("R1-12: byte invalido no JSON nao impede excluir") {
+    Setup s;
+    auto item = s.add("um", "id1");
+    std::string doc = wp2::read(s.dir.file("um.json"));
+    doc.insert(doc.find("NO BAND"), "\xff");
+    wp2::write(s.dir.file("um.json"), doc);
+    CHECK(s.remove(item).outcome == DeleteOutcome::Deleted);
+}
+
+// So com tests/fat_check.sh.
+TEST_CASE("FAT: inode descartado pelo kernel nao recusa a exclusao") {
+    const char* mount = std::getenv("RADIOLOG_FAT_MNT");
+    if (!mount) { return; }
+    wp2::TempDir data;
+    AnnotationStore notes(data.path);
+    notes.load();
+    DeletionService service(data.path, notes);
+    CHECK_FALSE(hasStableInodes(mount));
+    std::string folder = std::string(mount) + "/gravacoes";
+    REQUIRE(::mkdir(folder.c_str(), 0755) == 0);
+    auto item = wp2::record(folder, "um", "id1");
+    DeletePlan p = service.plan(folder, item);
+    REQUIRE(p.allowed());
+    ::sync();
+    wp2::write("/proc/sys/vm/drop_caches", "3\n");
+    CHECK(service.execute(p).outcome == DeleteOutcome::Deleted);
+    CHECK(wp2::snapshot(folder) == std::map<std::string, std::string> { { "recordings.jsonl", "" } });
 }

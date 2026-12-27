@@ -1,11 +1,13 @@
 #include "core/deletion.h"
 
 #include "core/fs_util.h"
+#include "core/json_read.h"
 #include "core/library_index.h"
 #include "core/metadata.h"
 
 #include <json.hpp>
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -19,8 +21,12 @@
 #include <unistd.h>
 
 // Garantias: so se apagam "<json>.rldel" e "<audio>.rldel" de uma entrada do
-// diario; nenhum arquivo e sobrescrito; tudo e relativo ao descritor da pasta e
-// nunca segue link simbolico.
+// diario (e o marcador dela); nenhum arquivo e sobrescrito; tudo e relativo ao
+// descritor da pasta e nunca segue link simbolico.
+//
+// Cada exclusao deixa na pasta um marcador vazio de nome unico ate acabar. Ele
+// prova que a pasta aberta e a mesma: sem ele (cartao trocado, pasta vazia),
+// um arquivo ausente nao conta como apagado e o diario fica.
 //
 // Passos (setFailurePoint): 1 diario "prepared", 2 renomeia o JSON, 3 renomeia o
 // audio, 4 diario "committed", 5 anotacao, 6 apaga o JSON, 7 apaga o audio,
@@ -35,6 +41,7 @@ namespace {
 
     constexpr const char* SCHEMA = "sdrpp-handheld.recording";
     constexpr const char* TRASH = ".rldel";
+    constexpr const char* MARKER = ".radiolog-exclusao-";
     constexpr int64_t QUIET_NS = 15'000'000'000;
     constexpr int64_t FAT_SLACK_NS = 2'000'000'000;   // FAT guarda mtime de 2 em 2 s
     constexpr size_t MAX_JSON = 8u << 20;
@@ -127,14 +134,24 @@ namespace {
         return it != document.end() && it->is_string() ? it->get<std::string>() : std::string();
     }
 
+    // O que as varreduras ja sabem, para nao reler a pasta inteira.
+    struct Cache {
+        const Catalog* catalog = nullptr;
+        std::string folder;
+        const std::atomic<bool>* cancel = nullptr;
+    };
+
     struct Others {
+        int read = 0;               // JSON abertos
+        bool cancelled = false;
         bool sharedAudio = false;
         bool sameId = false;
         bool active = false;
     };
 
     // Le os outros JSON: audio usado por mais de um, id repetido, gravacao ativa.
-    Others inspectOthers(const Folder& folder, const std::string& own, const std::string& audio, const std::string& recordingId) {
+    Others inspectOthers(const Folder& folder, const std::string& own, const std::string& audio, const std::string& recordingId,
+        const Cache& cache) {
         Others out;
         struct stat ownInfo {}, audioInfo {};
         bool hasOwn = folder.stat(own, ownInfo);
@@ -144,11 +161,29 @@ namespace {
 
         for (const std::string& name : folder.names()) {
             if (name == own || !endsWith(name, ".json")) { continue; }
+            if (cache.cancel && *cache.cancel) {
+                out.cancelled = true;
+                break;
+            }
             struct stat info;
-            if (hasOwn && folder.stat(name, info) && sameFile(info, ownInfo)) { continue; }
-            Opt<std::string> bytes = folder.read(name, true);
-            json document = bytes ? json::parse(*bytes, nullptr, false) : json();
-            std::string declared = stringAt(document, "audio_file");
+            bool found = folder.stat(name, info);
+            if (hasOwn && found && sameFile(info, ownInfo)) { continue; }
+            DocumentFacts facts;
+            bool known = false;
+            if (found && S_ISREG(info.st_mode) && cache.catalog) {
+                FileStat stat;
+                stat.size = (uint64_t)info.st_size;
+                stat.mtimeNs = mtimeNs(info);
+                stat.inode = (uint64_t)info.st_ino;
+                known = cache.catalog->known(cache.folder, name, stat, facts);
+            }
+            json document;
+            if (!known) {
+                ++out.read;
+                Opt<std::string> bytes = folder.read(name, true);
+                if (bytes) { parseJsonTolerant(*bytes, document); }
+            }
+            std::string declared = known ? facts.audioFile : stringAt(document, "audio_file");
             struct stat other;
             bool resolves = isPlainFileName(declared) && folder.stat(declared, other);
             if (hasAudio) {
@@ -156,7 +191,10 @@ namespace {
                 // "a.json" ilegivel ou sem audio declarado ainda pode ser o dono de "a.wav".
                 if (!resolves && lower(name) == lower(stemJson)) { out.sharedAudio = true; }
             }
-            if (stringAt(document, "schema") == SCHEMA) {
+            if (known) {
+                if (!recordingId.empty() && facts.recordingId == recordingId) { out.sameId = true; }
+            }
+            else if (stringAt(document, "schema") == SCHEMA) {
                 if (stringAt(document, "state") == "recording") { out.active = true; }
                 if (!recordingId.empty() && stringAt(document, "recording_id") == recordingId) { out.sameId = true; }
             }
@@ -166,12 +204,11 @@ namespace {
 
     struct Inspection {
         DeletePlan plan;
-        std::string jsonBytes;
         struct stat audioInfo {};
         Others others;
     };
 
-    Inspection inspect(const std::string& folderPath, const RecordingSummary& item) {
+    Inspection inspect(const std::string& folderPath, const RecordingSummary& item, const Cache& cache) {
         Inspection out;
         DeletePlan& plan = out.plan;
         plan.folder = folderPath;
@@ -192,14 +229,14 @@ namespace {
         struct stat info;
         if (!folder.stat(name, info)) { return block(DeleteBlock::Missing, "A gravação não está mais na pasta."); }
         if (!S_ISREG(info.st_mode)) { return block(DeleteBlock::NotRegularFile, "Os metadados não são um arquivo comum."); }
-        plan.metadataInode = (uint64_t)info.st_ino;
         plan.metadataSize = (uint64_t)info.st_size;
         plan.metadataMtimeNs = mtimeNs(info);
 
         Opt<std::string> bytes = folder.read(name);
         if (!bytes) { return block(DeleteBlock::Unreadable, "Não foi possível ler os metadados."); }
-        out.jsonBytes = *bytes;
-        json document = json::parse(*bytes, nullptr, false);
+        plan.metadataBytes = *bytes;
+        json document;
+        parseJsonTolerant(*bytes, document);
         RecordingSummary parsed;
         if (stringAt(document, "schema") != SCHEMA || parseSummary(*bytes, name, parsed) != ParseResult::Ok) {
             return block(DeleteBlock::Unreadable, "Metadados inválidos: não é possível confirmar que a gravação está parada.");
@@ -247,6 +284,9 @@ namespace {
             if (!folder.stat(audio, out.audioInfo)) { return block(DeleteBlock::Missing, "Não foi possível verificar o áudio."); }
             if (!S_ISREG(out.audioInfo.st_mode)) { return block(DeleteBlock::NotRegularFile, "O áudio não é um arquivo comum."); }
             plan.bytesFreed += (uint64_t)out.audioInfo.st_size;
+            plan.audioSize = (uint64_t)out.audioInfo.st_size;
+            plan.audioMtimeNs = mtimeNs(out.audioInfo);
+            plan.audioInode = (uint64_t)out.audioInfo.st_ino;
             int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             // Modulo: sem RTC o relogio pode estar atras do mtime.
             if (std::llabs(now - mtimeNs(out.audioInfo)) < QUIET_NS) {
@@ -256,7 +296,8 @@ namespace {
         if (folder.exists(name + TRASH) || (!audio.empty() && folder.exists(audio + TRASH))) {
             return block(DeleteBlock::ChangedOnDisk, "Há restos de uma exclusão anterior com este nome; nada foi alterado.");
         }
-        out.others = inspectOthers(folder, name, audio, item.recordingId);
+        out.others = inspectOthers(folder, name, audio, item.recordingId, cache);
+        if (out.others.cancelled) { return block(DeleteBlock::ChangedOnDisk, "Conferência cancelada."); }
         if (out.others.sharedAudio) { return block(DeleteBlock::SharedAudio, "Outra gravação usa o mesmo áudio; nada foi alterado."); }
         return out;
     }
@@ -304,7 +345,7 @@ namespace {
     }
 
     struct Entry {
-        std::string folder, metadata, audio, recordingId, phase;
+        std::string folder, metadata, audio, recordingId, phase, marker;
         uint64_t metadataSize = 0, audioSize = 0;
         int64_t metadataMtimeNs = 0, audioMtimeNs = 0;
         bool markAnnotation = false;
@@ -319,6 +360,7 @@ namespace {
             if (startUtcMs) { out["start_utc_ms"] = *startUtcMs; }
             if (frequencyHz) { out["frequency_hz"] = *frequencyHz; }
             if (mode) { out["mode"] = *mode; }
+            if (!marker.empty()) { out["marker"] = marker; }
             return out;
         }
 
@@ -347,6 +389,8 @@ namespace {
             if (frequency != in.end() && frequency->is_number()) { e.frequencyHz = frequency->get<double>(); }
             std::string mode = stringAt(in, "mode");
             if (!mode.empty()) { e.mode = mode; }
+            std::string marker = stringAt(in, "marker");
+            if (isPlainFileName(marker) && marker.compare(0, std::strlen(MARKER), MARKER) == 0) { e.marker = marker; }
             return e;
         }
 
@@ -375,13 +419,38 @@ namespace {
             && std::llabs(mtimeNs(info) - mtime) <= FAT_SLACK_NS;
     }
 
+    // A pasta aberta e a mesma em que a exclusao comecou?
+    bool sameFolder(const Folder& folder, const Entry& e) {
+        return !e.marker.empty() && folder.exists(e.marker);
+    }
+
+    bool createMarker(const Folder& folder, const std::string& name) {
+        int fd = ::openat(folder.fd, name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+        if (fd < 0) { return false; }
+        bool ok = ::fsync(fd) == 0;
+        ::close(fd);
+        return folder.sync() && ok;
+    }
+
+    void removeMarker(const Folder& folder, const Entry& e) {
+        if (!e.marker.empty()) { (void)::unlinkat(folder.fd, e.marker.c_str(), 0); }
+    }
+
+    std::string newMarkerName() {
+        static std::atomic<unsigned> counter { 0 };
+        int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        return MARKER + std::to_string(now) + "-" + std::to_string((long long)::getpid()) + "-" + std::to_string(++counter);
+    }
+
     // Devolve os .rldel aos nomes originais. false = sobrou algo por resolver.
     bool restore(const Folder& folder, const Entry& e) {
         bool complete = true;
+        const bool here = sameFolder(folder, e);
         auto back = [&](const std::string& name, uint64_t size, int64_t mtime) {
             std::string trash = name + TRASH;
             if (!folder.exists(trash)) {
-                if (!folder.exists(name)) { complete = false; }     // cartao trocado? manter a entrada
+                // Sem marcador, so o proprio arquivo prova que nada falta.
+                if (!folder.exists(name) || (!here && !matches(folder, name, size, mtime))) { complete = false; }
                 return;
             }
             if (!matches(folder, trash, size, mtime) || !folder.move(trash, name)) { complete = false; }
@@ -401,9 +470,10 @@ namespace {
         }
     };
 
-    bool removeTrash(const Folder& folder, const std::string& name, uint64_t size, int64_t mtime, bool fail) {
+    // Ausente so vale como apagado na pasta certa.
+    bool removeTrash(const Folder& folder, const std::string& name, uint64_t size, int64_t mtime, bool here, bool fail) {
         std::string trash = name + TRASH;
-        if (!folder.exists(trash)) { return true; }
+        if (!folder.exists(trash)) { return here; }
         if (fail || !matches(folder, trash, size, mtime)) { return false; }
         return ::unlinkat(folder.fd, trash.c_str(), 0) == 0 || errno == ENOENT;
     }
@@ -413,6 +483,12 @@ namespace {
     // Conclui uma entrada "committed". So apaga .rldel.
     Finish finish(const std::string& dataDir, AnnotationStore& annotations, const Folder& folder, Entry& e,
         bool activePresent, const Faults& faults) {
+        const bool here = sameFolder(folder, e);
+        // Outra pasta no mesmo caminho: nem a anotacao e marcada.
+        if (!here && !matches(folder, e.metadata + TRASH, e.metadataSize, e.metadataMtimeNs)
+            && (e.audio.empty() || !matches(folder, e.audio + TRASH, e.audioSize, e.audioMtimeNs))) {
+            return Finish::Stuck;
+        }
         bool annotationSaved = true;
         bool failAnnotation = faults.at(5);
         if (e.markAnnotation) {
@@ -427,9 +503,9 @@ namespace {
             annotationSaved = !failAnnotation && annotations.flush().ok;
         }
         bool failJson = faults.at(6);
-        bool removed = removeTrash(folder, e.metadata, e.metadataSize, e.metadataMtimeNs, failJson);
+        bool removed = removeTrash(folder, e.metadata, e.metadataSize, e.metadataMtimeNs, here, failJson);
         bool failAudio = faults.at(7);
-        if (!e.audio.empty()) { removed = removeTrash(folder, e.audio, e.audioSize, e.audioMtimeNs, failAudio) && removed; }
+        if (!e.audio.empty()) { removed = removeTrash(folder, e.audio, e.audioSize, e.audioMtimeNs, here, failAudio) && removed; }
         removed = folder.sync() && removed;
         if (!removed) { return Finish::Stuck; }
 
@@ -444,19 +520,23 @@ namespace {
         else if (!indexed) { next.phase = "index"; }
         else { next.phase.clear(); }
         // Se o diario nao puder ser atualizado, recover() repete: tudo aqui e idempotente.
-        if (!failClear) { (void)storeEntry(dataDir, next); }
+        // O marcador so sai depois de o diario deixar de precisar dele.
+        if (!failClear && storeEntry(dataDir, next) && next.phase != "committed") { removeMarker(folder, e); }
         return indexed ? Finish::Done : Finish::IndexPending;
     }
 
 }
 
-DeletionService::DeletionService(std::string dataDir, AnnotationStore& annotations)
-    : dataDir(std::move(dataDir)), annotations(annotations) {}
+DeletionService::DeletionService(std::string dataDir, AnnotationStore& annotations, const Catalog* catalog)
+    : dataDir(std::move(dataDir)), annotations(annotations), catalog(catalog) {}
 
 void DeletionService::setFailurePoint(int step) { failurePoint = step; }
 
-DeletePlan DeletionService::plan(const std::string& folder, const RecordingSummary& item) const {
-    return inspect(folder, item).plan;
+DeletePlan DeletionService::plan(const std::string& folder, const RecordingSummary& item,
+    const std::atomic<bool>* cancel) const {
+    Inspection out = inspect(folder, item, { catalog, folder, cancel });
+    lastRead = out.others.read;
+    return out.plan;
 }
 
 DeleteResult DeletionService::execute(const DeletePlan& confirmed) {
@@ -464,12 +544,15 @@ DeleteResult DeletionService::execute(const DeletePlan& confirmed) {
     auto result = [](DeleteOutcome outcome, std::string message) { return DeleteResult { outcome, std::move(message) }; };
     if (!confirmed.allowed()) { return result(DeleteOutcome::Blocked, confirmed.blockMessage); }
 
-    Inspection now = inspect(confirmed.folder, confirmed.item);
+    Inspection now = inspect(confirmed.folder, confirmed.item, { catalog, confirmed.folder, nullptr });
+    lastRead = now.others.read;
     const DeletePlan& plan = now.plan;
     if (!plan.allowed()) { return result(DeleteOutcome::Blocked, plan.blockMessage); }
-    if (plan.metadataInode != confirmed.metadataInode || plan.metadataSize != confirmed.metadataSize
+    const bool stableInodes = !unstableInodes && hasStableInodes(plan.folder);
+    if (plan.metadataBytes != confirmed.metadataBytes || plan.metadataSize != confirmed.metadataSize
         || plan.metadataMtimeNs != confirmed.metadataMtimeNs || plan.bytesFreed != confirmed.bytesFreed
-        || plan.item.audioFile != confirmed.item.audioFile) {
+        || plan.item.audioFile != confirmed.item.audioFile || plan.audioSize != confirmed.audioSize
+        || plan.audioMtimeNs != confirmed.audioMtimeNs || (stableInodes && plan.audioInode != confirmed.audioInode)) {
         return result(DeleteOutcome::Blocked, "A gravação mudou e não foi excluída.");
     }
     Folder folder(plan.folder);
@@ -514,13 +597,16 @@ DeleteResult DeletionService::execute(const DeletePlan& confirmed) {
         }
         Entry done = e;
         done.phase.clear();
-        (void)storeEntry(dataDir, done);    // se falhar, recover() ve que nada falta
+        // Se falhar, recover() ve que nada falta.
+        if (storeEntry(dataDir, done)) { removeMarker(folder, e); }
         return result(DeleteOutcome::RolledBack, std::string(why) + " Nada mudou.");
     };
 
     try {
         bool failPrepare = faults.at(1);
-        if (failPrepare || !storeEntry(dataDir, e)) {
+        e.marker = newMarkerName();
+        if (failPrepare || !createMarker(folder, e.marker) || !storeEntry(dataDir, e)) {
+            removeMarker(folder, e);
             return result(DeleteOutcome::Blocked, "Não foi possível registrar a exclusão. Nada mudou.");
         }
         bool failJson = faults.at(2);
@@ -536,7 +622,7 @@ DeleteResult DeletionService::execute(const DeletePlan& confirmed) {
         bool failCommit = faults.at(4);
         // O SDR++ pode ter escrito entre a verificacao e a renomeacao.
         Opt<std::string> renamed = folder.read(e.metadata + TRASH);
-        if (!renamed || *renamed != now.jsonBytes || folder.exists(e.metadata)
+        if (!renamed || *renamed != plan.metadataBytes || folder.exists(e.metadata)
             || (audioMoved && (!matches(folder, e.audio + TRASH, e.audioSize, e.audioMtimeNs) || folder.exists(e.audio)))) {
             return undo("A gravação mudou e não foi excluída.");
         }
@@ -568,36 +654,54 @@ Status DeletionService::recover(const std::string& folderPath, bool activeRecord
     if (!journal) { return journal; }
     if (entries.empty()) { return Status::success(); }
     std::string wanted = normalized(folderPath);
-    Status status;
+    std::string pending;
+    int others = 0;
     for (const auto& raw : entries) {
         Opt<Entry> parsed = Entry::fromJson(raw);
-        if (!parsed || parsed->folder != wanted) { continue; }
+        if (!parsed) { continue; }
         Entry e = *parsed;
-        Folder folder(folderPath);
-        if (folder.fd < 0) { return Status::failure("A pasta das gravações não está disponível"); }
+        const bool current = e.folder == wanted;
+        auto wait = [&](const char* why) {
+            if (pending.empty()) { pending = std::string(why) + " em " + e.folder + ": " + e.metadata; }
+            else { ++others; }
+        };
+        Folder folder(e.folder);
+        if (folder.fd < 0) {
+            if (current || e.phase != "index") { wait("Exclusão pendente (pasta indisponível)"); }
+            continue;
+        }
+        // Em outra pasta nao se sabe se ha gravacao ativa: o JSONL espera.
+        const bool active = current ? activeRecordingPresent : true;
         Entry cleared = e;
         cleared.phase.clear();
+        auto done = [&]() {
+            if (storeEntry(dataDir, cleared)) { removeMarker(folder, e); }
+        };
 
         bool leftovers = folder.exists(e.metadata + TRASH) || (!e.audio.empty() && folder.exists(e.audio + TRASH));
         if (e.phase == "prepared") {
-            if (restore(folder, e)) { (void)storeEntry(dataDir, cleared); }
-            else { status = Status::failure("Uma exclusão interrompida ainda não pôde ser desfeita: " + e.metadata); }
+            if (restore(folder, e)) { done(); }
+            else { wait("Uma exclusão interrompida ainda não pôde ser desfeita"); }
         }
         else if (!leftovers && folder.exists(e.metadata)) {
             // Desfeita antes, ou a gravacao foi restaurada depois: nada a apagar.
-            (void)storeEntry(dataDir, cleared);
+            // Em "committed", so na pasta certa: em outra, o resto ficaria orfao.
+            if (e.phase == "index" || sameFolder(folder, e)) { done(); }
+            else { wait("Exclusão pendente (a pasta parece outra)"); }
         }
         else if (e.phase == "committed") {
-            if (finish(dataDir, annotations, folder, e, activeRecordingPresent, Faults()) == Finish::Stuck) {
-                status = Status::failure("Uma exclusão ainda não pôde ser concluída: " + e.metadata);
+            if (finish(dataDir, annotations, folder, e, active, Faults()) == Finish::Stuck) {
+                wait("Uma exclusão ainda não pôde ser concluída");
             }
         }
         else {
-            IndexUpdate update = removeIndexEntry(folderPath, { e.recordingId, e.metadata, e.audio }, activeRecordingPresent);
-            if (update == IndexUpdate::Updated || update == IndexUpdate::NothingToDo) { (void)storeEntry(dataDir, cleared); }
+            IndexUpdate update = removeIndexEntry(e.folder, { e.recordingId, e.metadata, e.audio }, active);
+            if (update == IndexUpdate::Updated || update == IndexUpdate::NothingToDo) { done(); }
         }
     }
-    return status;
+    if (pending.empty()) { return Status::success(); }
+    if (others) { pending += " (e mais " + std::to_string(others) + ")"; }
+    return Status::failure(pending);
 }
 
 }
