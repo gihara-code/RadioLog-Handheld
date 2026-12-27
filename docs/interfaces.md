@@ -61,7 +61,7 @@ user_station, user_country, user_language, user_sinpo_s, user_sinpo_i, user_sinp
 user_sinpo_o, user_rating, user_tags, user_comments, user_updated_utc, deleted_utc
 ```
 
-`level_*` e `noise_floor_*` estão na unidade de `level_unit` (dBFS não calibrado); `snr_*` na de `snr_unit`. `audio_present`: `true`/`false`. `user_tags`: separadas por `; `. Lista ou objeto no JSON sai como JSON compacto. `station_file_*` é a seção `manual` do JSON (a estação do ouvinte, não a emissora). Em "Todas", as anotações de gravações excluídas vêm no fim, com `deleted_utc`. O número de série do dongle nunca é exportado. Coordenadas saem só se o usuário as ligou no SDR++; a UI avisa antes de exportar quando houver.
+`level_*` e `noise_floor_*` estão na unidade de `level_unit` (dBFS não calibrado); `snr_*` na de `snr_unit`. `audio_present`: `true`/`false`. `user_tags`: separadas por `; `. Lista ou objeto no JSON sai como JSON compacto. `station_file_*` é a seção `manual` do JSON (a estação do ouvinte, não a emissora). Em "Todas", as anotações de gravações excluídas vêm no fim, com `deleted_utc`. O número de série do dongle nunca é exportado. Coordenadas existem só se o usuário as ligou no SDR++. `exportCsv` recebe `CsvLocation`: com `Ask` (padrão), se algum item tiver `location.*` ou `manual.locality`, nada é criado e o resultado vem com `needsLocationChoice`; `Omit` deixa vazias as colunas de local, coordenadas, altitude, grid e localidade.
 
 ## Diretórios
 

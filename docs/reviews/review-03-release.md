@@ -144,3 +144,18 @@ Busca em todo o histórico de texto por IP, nome, e-mail, senha, chave e MAC: na
 
 ## Correção
 
+Feita em 2026-12-26. Todos os itens foram tratados.
+
+| Item | Gravidade | Correção | Commit | Verificação |
+|---|---|---|---|---|
+| R3-01 | Médio | `exportCsv` confere os JSON antes de criar qualquer arquivo; havendo localização, a UI pergunta: sem coordenadas (padrão; omite também nome do local e localidade) ou com | `6c6ef4d` | `test_csv_export` "R3-01"; PC e RG35XX H (arquivo gerado sem nenhuma coluna de localização preenchida) |
+| R3-02 | Médio | `tools/make-sysroot.sh` e `tools/fixlinks.py` | `5d493a1` | Sysroot criado do zero em pasta nova, sem root (354 MB); clone limpo com ele passou no `check-binary.sh`; binário idêntico ao do sysroot original |
+| R3-03 | Baixo | Pacote leva o fonte correspondente em `radiolog/source/`; `NOTICE.txt` com commit e sem inventar endereço; Sobre mostra a GPL-3.0 | `5d493a1`, `e38a4e4`, `6c6ef4d` | O fonte extraído do pacote, sem git, gerou o mesmo binário; captura `device-sobre.png` |
+| R3-04 | Baixo | Plano montado em objeto do trabalho e copiado na thread principal | `6c6ef4d` | Inspeção; `test_delete_flow`; exclusão no aparelho |
+| R3-05 | Baixo | Avaliação e SINPO vazios não aparecem no Resumo | `6c6ef4d` | Captura no PC |
+| R3-06 | Baixo | Avaliação no painel Anotações do Full HD | `6c6ef4d` | Captura 1920x1080 no PC |
+| R3-07 | Baixo | 26 capturas `device-*.png` refeitas com a interface atual e dados sintéticos | commit do relatório | Conferidas uma a uma |
+| R3-08 | Baixo | `project-status.md`, `benchmarks.md` e `AGENTS.md` (seção 14) atualizados | commit do relatório | Leitura |
+| R3-09 | Baixo | Pacote de `dist/` gerado de um clone limpo da marca `v0.1.0` | marca `v0.1.0` | `dist/*.sha256` |
+
+Também removida a linha "Unidade de SNR: dB" de Detalhes > Sinal (os valores já trazem a unidade). Corrigido o roteiro de Configurações em `tools/ui-shots.sh`, que abria a Ajuda.

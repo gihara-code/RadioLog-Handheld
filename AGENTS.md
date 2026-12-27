@@ -12,6 +12,7 @@ App C++17 (SDL2, GLES 3, ImGui) para ROCKNIX aarch64 que cataloga, toca e anota 
 | Motivos, protocolo do JSONL, exclusão, divergências do schema | `docs/decisions.md` |
 | Visual, controles por tela, textos | `docs/design-system.md` |
 | Aparelho e toolchain | `docs/device-testing.md` |
+| Estado e relatório da versão | `docs/project-status.md`, `docs/RELEASE-v0.1.0.md` |
 
 Leia só o que o seu pacote precisa.
 

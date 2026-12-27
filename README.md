@@ -24,6 +24,7 @@ Um único binário AArch64 (ARMv8.0-A, glibc 2.28 ou mais nova).
 
 - [Instalação, atualização e remoção](docs/install.md)
 - [Como usar](docs/usage.md)
+- [Versão 0.1.0: relatório e testes de aceitação](docs/RELEASE-v0.1.0.md)
 - [Compilação e testes](docs/build.md)
 - [Arquitetura](docs/architecture.md)
 

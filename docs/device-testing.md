@@ -147,7 +147,7 @@ Falta validar: início pelo menu Ports, launcher com vídeo Wayland na tela, `--
 
 Instalado em `/storage/roms/ports` com `tools/deploy.sh`; aparece em Ports depois de `GET http://127.0.0.1:1234/reloadgames` (API local do EmulationStation). `POST /launch` com o caminho do `.sh` abre o app pelo mesmo caminho do menu, e o EmulationStation fica sem reagir aos botões enquanto o app roda.
 
-Os botões foram injetados escrevendo `input_event` em `/dev/input/event3`; os analógicos precisam de reinjeção contínua, porque o driver relê o ADC. Capturas com `grim`, em `screenshots/device-*.png`, todas com dados sintéticos.
+Os botões foram injetados escrevendo `input_event` em `/dev/input/event3`; os analógicos precisam de reinjeção contínua, porque o driver relê o ADC. As capturas daquela rodada foram feitas com `grim`; as atuais em `screenshots/device-*.png` são da versão final, pelo `shot=` do `RADIOLOG_SCRIPT`, todas com dados sintéticos.
 
 | Item | Resultado |
 |---|---|
@@ -181,3 +181,14 @@ App reinstalado com `tools/deploy.sh`. Só dados sintéticos em pasta própria (
 FAT foi testado só no PC (`sudo tests/fat_check.sh`, FAT16 em loop no WSL); exFAT e cartão FAT em aparelho, não.
 
 Continuam **não testados**, e portanto apenas previstos: suspensão e retomada (sem `wakealarm`/`rtcwake`, o retorno não era garantido; precisa de alguém com o aparelho na mão: tocar, apertar power, retomar, conferir som e posição, repetir pausado), R36S, X55, Air X e os tamanhos Wide e Full HD em aparelho.
+
+## Entrega v0.1.0 (2026-12-26, RG35XX H)
+
+| Item | Resultado |
+|---|---|
+| Atualização com `tools/deploy.sh`, `SHA256SUMS` no aparelho | passou |
+| Início pelo caminho do Ports (`POST /launch`), Wayland e PulseAudio, encerramento por TERM | passou (saída 0) |
+| Tocar, buscar, avaliar, exportar CSV sem coordenadas, excluir (dados sintéticos) | passou; índice adiado pela gravação ativa sintética |
+| Capturas das telas (`RADIOLOG_SCRIPT`) | 26 refeitas |
+| Gravações reais (nome, tamanho, mtime, sha256 de 61 arquivos) antes e depois | inalteradas |
+| Suspensão e retomada; botões físicos e som por audição | **não testados** |

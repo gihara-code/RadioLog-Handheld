@@ -193,7 +193,7 @@ Biblioteca (Gravações <-SELECT-> Sessões)
 
 **Menu (START)**, contextual, foco na primeira linha:
 `Detalhes`, `Anotações`, `Ver sessão`, `Tocando agora` (se houver e fora do Player); divisória; `Excluir gravação...` em vermelho; divisória; `Exportar CSV`, `Atualizar biblioteca`, `Ajuda dos controles`, `Configurações`, `Sair`. Filtros ficam só em `X`.
-O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o filtro e pergunta `Todas (2.340)` ou `Filtradas (128)` só quando há filtro; sem filtro, exporta direto. Na Biblioteca, o foco inicial é o primeiro item que toca; em item que não toca, `A` abre os detalhes e o rodapé diz `Detalhes`.
+O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o filtro e pergunta `Todas (2.340)` ou `Filtradas (128)` só quando há filtro. Se alguma gravação tiver localização, antes de criar o arquivo aparece `Exportar sem coordenadas` (foco inicial) ou `Exportar com coordenadas`. Na Biblioteca, o foco inicial é o primeiro item que toca; em item que não toca, `A` abre os detalhes e o rodapé diz `Detalhes`.
 
 ## 5. Wireframes
 

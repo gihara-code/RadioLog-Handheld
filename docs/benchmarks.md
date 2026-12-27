@@ -130,6 +130,20 @@ Comparação lado a lado, mesmos dados sintéticos (41 itens; o tocado é um WAV
 
 Os valores são maiores que os da tabela principal porque os dados são outros (mais itens, textos longos, eventos), não por causa da revisão.
 
+## Binário final 0.1.0 (2026-12-26, RG35XX H)
+
+11 gravações sintéticas (a tocada é um WAV de 10 min com 3 eventos e anotação), `RadioLog.sh` com pastas próprias, som mudo, janela de 30 s começando 25 s depois de abrir.
+
+| Cenário | CPU | RSS |
+|---|---|---|
+| Parado na biblioteca | 0,1 % | 40,8 MB |
+| Tocando no Player | 8,9 % | 45,8 MB |
+| Tocando na biblioteca | 8,8 % | 45,9 MB |
+
+## Carga mais pesada (revisão 03)
+
+Com 5026 itens, onda e lista rolando, o revisor mediu pico de **74,3 MB** de RSS (os 53 MB acima são de uma reindexação de 5001 itens sem essa carga). Detalhes em `reviews/review-03-release.md`.
+
 ## Não medido
 
 - R36S, X55 e Air X reais.
