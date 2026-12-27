@@ -27,7 +27,7 @@ Tudo é feito pelos botões. O rodapé de cada tela mostra o que cada botão faz
 
 | Tela | D-pad | A | B | X | Y | L1 / L2 | R1 / R2 | START |
 |---|---|---|---|---|---|---|---|---|
-| Gravações | item; direita Detalhes | Tocar | Limpar filtros | Filtros | Anotar | Página | Grupo (dia ou valor da ordenação) | Menu |
+| Gravações | item; direita Detalhes | Tocar (Detalhes, se não toca) | Limpar filtros | Filtros | Anotar | Página | Grupo (dia ou valor da ordenação) | Menu |
 | Sessões | item; direita Partes | Tocar sessão | Limpar filtros | Filtros | Anotar 1ª parte | Página | Grupo | Menu |
 | Partes | item; esquerda volta | Tocar daqui | Voltar | | Anotar | Página | | Menu |
 | Player | esquerda/direita busca; cima/baixo passo | Tocar ou pausar | Voltar (segue tocando) | Velocidade | Anotar | Gravação ou parte | Marcador | Menu |
@@ -44,23 +44,23 @@ O direcional repete quando segurado; a busca acelera. Os analógicos são opcion
 
 ## Player
 
-Passos de busca: 1, 5, 10, 30, 60 ou 300 s. Velocidades: 0,5 a 2,0 vezes, mantendo o tom. A forma de onda é gerada em segundo plano na primeira vez; dá para tocar e buscar enquanto isso. Os marcadores mostram os eventos (mudança de frequência, perda de sinal, RDS). Saltar para um evento começa 2 s antes dele. Ao fim de uma parte, a próxima da sessão toca sozinha (pode ser desligado).
+Cima/baixo muda o passo e `X` a velocidade; os dois aparecem na linha sob a onda. Segurar esquerda/direita acelera até um décimo da duração por segundo e para 5 s antes do fim, mostrando o destino. Passos de busca: 1, 5, 10, 30, 60 ou 300 s. Velocidades: 0,5 a 2,0 vezes, mantendo o tom. A forma de onda é gerada em segundo plano na primeira vez; dá para tocar e buscar enquanto isso. Os marcadores mostram os eventos (mudança de frequência, perda de sinal, RDS). Saltar para um evento começa 2 s antes dele. Ao fim de uma parte, a próxima da sessão toca sozinha (pode ser desligado).
 
 ## Anotações
 
-São salvas na hora, sem botão Salvar, e ficam separadas dos arquivos do SDR++. `Y` preenche só os campos vazios de emissora, país e idioma com os da última gravação anotada. Em emissora, país, idioma e etiquetas aparece primeiro um seletor; no seletor, `X` abre o teclado e `Y` marca favorito.
+São salvas na hora, sem botão Salvar, e ficam separadas dos arquivos do SDR++. A avaliação é o primeiro campo: esquerda/direita dá as estrelas. `Y` preenche só os campos vazios de emissora, país e idioma com os da última gravação anotada; `X` limpa o campo, e `X` de novo desfaz (também desfaz o `Y`). Em emissora, país, idioma e etiquetas aparece primeiro um seletor; no seletor, `X` abre o teclado e `Y` marca favorito.
 
 **SINPO:** S sinal, I interferência, N ruído, P propagação, O geral, de 1 a 5 (5 é o melhor). Esquerda/direita muda o campo, cima/baixo a nota, `X` limpa, `A` conclui.
 
-**Teclado virtual:** `A` digita, `X` apaga, `Y` espaço, `L1`/`L2` movem o cursor, `R1` maiúsculas, `R2` acentos e símbolos, `SELECT` acentua a última letra, `START` conclui, `B` cancela.
+**Teclado virtual:** `A` digita, `X` apaga, `Y` espaço, `L1`/`L2` movem o cursor, `R1` maiúsculas, `R2` acentos e símbolos, `SELECT` acentua a última letra, segurar `X` apaga tudo, `START` conclui, `B` cancela.
 
 ## Filtros e pesquisa
 
-`X` na lista abre os filtros (banda, modo, data, emissora, avaliação, estado), com efeito imediato. A pesquisa é a primeira linha e procura em emissora, frequência, etiquetas, comentário e nome do arquivo, sem diferenciar acentos nem maiúsculas. Os filtros valem até sair; a ordenação é lembrada.
+`X` na lista abre os filtros (banda, modo, data, emissora, avaliação, estado, só com várias partes), com efeito imediato. Depois de limpar, `X` desfaz por alguns segundos; a última linha é **Limpar tudo**. A pesquisa é a primeira linha e procura em emissora, frequência, etiquetas, comentário e nome do arquivo, sem diferenciar acentos nem maiúsculas. Os filtros valem até sair; a ordenação é lembrada.
 
 ## Exportar CSV
 
-Menu > **Exportar CSV**. O arquivo (UTF-8, separado por vírgula, decimais com ponto) é gravado na pasta das gravações. **Todas** inclui também, no fim, as anotações de gravações já excluídas (coluna `deleted_utc`). No Excel em português, importe o arquivo escolhendo UTF-8 e vírgula. Se as gravações tiverem coordenadas, o app avisa antes de exportar.
+Menu > **Exportar CSV**. Sem filtros ativos, exporta direto. O arquivo (UTF-8, separado por vírgula, decimais com ponto) é gravado na pasta das gravações. **Todas** inclui também, no fim, as anotações de gravações já excluídas (coluna `deleted_utc`). No Excel em português, importe o arquivo escolhendo UTF-8 e vírgula. Se as gravações tiverem coordenadas, o app avisa antes de exportar.
 
 ## Excluir
 

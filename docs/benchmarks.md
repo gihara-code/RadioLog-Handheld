@@ -117,6 +117,19 @@ RG35XX H, programas de teste descartáveis em `/storage`, dados sintéticos, **c
 | Execução da exclusão (inclui os 0,5 s da segunda olhada no índice) | 0,73 s, 0 JSON abertos |
 | Abrir MP3 VBR sem quadro Info, 100 MiB (6 h 47 min) | 0,18 s |
 
+## Depois da revisão 02 (2026-12-26, RG35XX H)
+
+Comparação lado a lado, mesmos dados sintéticos (41 itens; o tocado é um WAV de 15 min com 12 eventos e onda), app aberto por `RadioLog.sh` com pastas próprias, janela de 30 s começando 20 s depois de abrir. "Antes" é o binário do commit `9b5bff1`.
+
+| Cenário | Antes | Depois |
+|---|---|---|
+| Parado na biblioteca | 0,1 %, 40,5 MB | 0,1 %, 40,7 MB |
+| Tocando no Player | 8,4 %, 44,2 MB | 8,4 %, 44,0 MB |
+| Tocando na biblioteca | 8,4 %, 44,2 MB | 8,5 %, 44,8 MB |
+| Pausado | não medido | 0,1 %, 44,8 MB |
+
+Os valores são maiores que os da tabela principal porque os dados são outros (mais itens, textos longos, eventos), não por causa da revisão.
+
 ## Não medido
 
 - R36S, X55 e Air X reais.

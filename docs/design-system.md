@@ -1,6 +1,6 @@
 # RadioLog Handheld: design system (v0.1.0)
 
-Referência de implementação da UI (SDL2 + Dear ImGui, desenho próprio via `ImDrawList`). Textos da UI em pt-BR. Contrastes = WCAG, calculados. Larguras de rodapé e colunas medidas com Roboto Medium; o visual ainda não foi validado em aparelho.
+Referência de implementação da UI (SDL2 + Dear ImGui, desenho próprio via `ImDrawList`). Textos da UI em pt-BR. Contrastes = WCAG, calculados. Larguras de rodapé e colunas medidas com Roboto Medium; revisado em capturas nas três resoluções (`screenshots/`) e no RG35XX H.
 
 ## 1. Regras gerais
 
@@ -91,6 +91,9 @@ Proibido: `text.muted`, `bad` ou `wave.idle` como texto sobre `bg.focus` (< 4,5)
 | Tamanho | `8,6 MB` (base 1024) |
 | SINPO | `45344`; campo vazio = `–` (`4–3––`) |
 | `band: "NO BAND"` | `Fora de faixa` (CSV mantém o original) |
+| Nome de banda | pt-BR na tela (`41 m Radiodifusão`, `Aviação`); o CSV mantém o valor bruto |
+| Data na lista | Sem o ano quando é o ano corrente (`26/12 12:44`) |
+| Fuso (`utc_offset_minutes`) | `UTC-3`, nunca os minutos crus |
 
 Emissora exibida, em ordem: anotação do usuário, `station.memory_name`, `station.name` (RDS), `Sem emissora`. A primeira leva o ponto `user`.
 
@@ -106,7 +109,7 @@ Emissora exibida, em ordem: anotação do usuário, `station.memory_name`, `stat
 |---|---|
 | **TopBar** | `bg.bar`, linha inferior `line`. Esquerda: título ou abas. Direita: indexação, mini-estado do áudio (play/pausa + tempo), bateria e relógio (se cabem, nesta ordem de prioridade) |
 | **Tabs** | `Gravações` / `Sessões` seguidas da tecla `SELECT`. Ativa: `text` + sublinhado `accent` de 3 px; inativa: `text.muted` |
-| **HintBar** | Rodapé. Tecla em contorno `accent` + rótulo `text`; gap 14/18/26. Centralizado. Vem da tabela da tela (seção 6) e do mapeamento vigente. Se faltar largura, omite do fim, mas `Voltar`/`Cancelar` nunca sai |
+| **HintBar** | Rodapé (dicas opcionais saem primeiro; o toast ocupa este lugar). Tecla em contorno `accent` + rótulo `text`; gap 14/18/26. Centralizado. Vem da tabela da tela (seção 6) e do mapeamento vigente. Se faltar largura, omite do fim, mas `Voltar`/`Cancelar` nunca sai |
 | **KeyGlyph** | Botões frontais: losango de 4 pontos (18 px no Compact) com o ponto da posição física preenchido + letra. Outros: `L1`, `START`, seta |
 | **RecordingRow** | Seção 3.2 |
 | **SessionRow** | Mesma caixa: 1ª linha frequência e emissora; 2ª data, `3 partes`, duração total, alertas |
@@ -115,8 +118,8 @@ Emissora exibida, em ordem: anotação do usuário, `station.memory_name`, `stat
 | **Stars** | 5 estrelas de 14/17/25 px; cheia `star`, vazia só contorno `wave.idle`. Sem avaliação: nada na lista; `Não informado` nos detalhes |
 | **Panel** | `bg.canvas`, raio `lg`, contorno `line` 1 px; com foco, contorno `accent` 1 px e título em `accent` |
 | **Modal** | `bg.bar`, raio `lg`, `bg.scrim`. Compact: 592 de largura; Wide: 720; FullHD: 1080. Um por vez |
-| **Sheet** | Seletores e menu. Compact: tela cheia entre barras. Wide: 552 à direita. FullHD: 760 à direita |
-| **Toast** | Acima do rodapé, centralizado, 2,5 s (erro 5 s), não captura botões. Um por vez; o novo substitui |
+| **Sheet** | Seletores, menu e filtros. Compact: tela cheia entre barras. Wide: 552 à direita. FullHD: 760 à direita. A tela de baixo se reflui na largura restante (uma coluna), nunca fica cortada |
+| **Toast** | No lugar do rodapé, nunca sobre dados, com barra lateral na cor do tom (ok, aviso, erro); 2,5 s (erro 5 s); não captura botões; some no próximo aperto e ao trocar de tela. Não aparece no assistente |
 | **ProgressBar** | 6/8/12 px, trilho `bg.raised`, `accent`; indeterminada = texto com contagem, sem animação contínua |
 | **Scrollbar** | Só indicador, `wave.idle`; polegar mínimo de 24 px |
 
@@ -145,12 +148,12 @@ Compact: linha 616x62, padding 12, área interna 584 (descontados scrollbar e re
 
 | Coluna | Compact | Wide | FullHD |
 |---|---|---|---|
-| Frequência (`freqRow`) | 180 | 212 | 300 |
+| Frequência (`freqRow`; Hz e unidade menores, na mesma base) | 156 | 184 | 250 |
 | Modo (`meta`) | 52 | 62 | 90 |
 | Emissora (`body`) | resto | resto | resto |
 | Duração (`meta`, à direita) | 70 | 92 | 126 |
 
-Linha 2 em `meta`: data, banda, estrelas, formato; chip de estado à direita. Faltando espaço, sai primeiro o formato, depois a banda.
+Linha 2 em `meta`: data, `Parte N` (só em sessão com várias partes, no lugar do formato), banda, estrelas, formato; chip de estado à direita. Faltando espaço, sai primeiro o formato, depois a banda.
 
 ### 3.3 Estados da gravação
 
@@ -189,8 +192,8 @@ Biblioteca (Gravações <-SELECT-> Sessões)
 `B` sobe um nível e restaura foco e rolagem. Na Biblioteca, `B` limpa a pesquisa/filtros ativos (com toast "Filtros limpos") e, sem filtros, não faz nada. Sair: menu ou SELECT + START.
 
 **Menu (START)**, contextual, foco na primeira linha:
-`Tocando agora` (se houver), `Detalhes`, `Anotações`, `Ver sessão`, `Excluir gravação...`; divisória; `Filtros e ordenação`, `Exportar CSV`, `Atualizar biblioteca`, `Configurações`, `Ajuda dos controles`, `Sair`.
-O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o filtro e pergunta `Todas (2.340)` ou `Filtradas (128)` só quando há filtro.
+`Detalhes`, `Anotações`, `Ver sessão`, `Tocando agora` (se houver e fora do Player); divisória; `Excluir gravação...` em vermelho; divisória; `Exportar CSV`, `Atualizar biblioteca`, `Ajuda dos controles`, `Configurações`, `Sair`. Filtros ficam só em `X`.
+O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o filtro e pergunta `Todas (2.340)` ou `Filtradas (128)` só quando há filtro; sem filtro, exporta direto. Na Biblioteca, o foco inicial é o primeiro item que toca; em item que não toca, `A` abre os detalhes e o rodapé diz `Detalhes`.
 
 ## 5. Wireframes
 
@@ -231,22 +234,9 @@ O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o 
 +------------------------------------------------------------------+
 ```
 
-**FullHD** (x24 w880; x928 w500; x1452 w444; resumo 60 + 9 x 98)
+**FullHD**: dois painéis, como no Wide (lista x24 w1040; detalhe w808). No detalhe: frequência, emissora, avisos (até 3 linhas), onda, seção (Resumo por padrão) e, abaixo, Eventos na largura toda.
 
-```text
-+------------------------------------ 1920 ------------------------------------+
-| Gravações  Sessões [SELECT]                          ▶ 3:12     87%    12:51 | 72
-+------------- 880 --------------+24+------- 500 -------+24+------ 444 --------+
-| 128 de 2.340 · Data, recentes  |  | 7.355 MHz         |  | Anotações         |
-|>7.355 MHz  WFM Rádio Ex   9:20 |  | Rádio Exemplo     |  | Emissora, SINPO.. |
-| 26/12/26 12:44  ★★★★☆     MP3  |  | [onda reduzida]   |  |-------------------|
-| ... 9 linhas de 98             |  | seções e campos   |  | Eventos (12)      |
-+--------------------------------+--+-------------------+--+-------------------+
-|                                   rodapé                                     | 66
-+------------------------------------------------------------------------------+
-```
-
-`freqHero` reduz até 60 % para caber no painel. Painéis laterais atualizam 150 ms após o foco parar; ondas reduzidas só do cache, nunca geradas pela rolagem. `direita`/`esquerda` movem o foco entre painéis; `A` na lista sempre toca.
+`freqHero` reduz até 60 % para caber no painel. O painel lateral atualiza 150 ms após o foco parar e quando a onda entra no cache; ondas reduzidas só do cache, nunca geradas pela rolagem. `direita`/`esquerda` movem o foco entre painéis; `A` na lista sempre toca.
 
 ### 5.2 Player
 
@@ -254,7 +244,7 @@ O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o 
 
 ```text
 +---------------------------------------------+
-| Tocando                     Parte 2/3   87% | 40
+| Player                      Parte 2/3   87% | 40
 +---------------------------------------------+
 |          7.355 MHz                          | 96 freqHero 56, centrado
 | Rádio Exemplo                    ★★★★☆      | 32
@@ -264,7 +254,7 @@ O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o 
 | 3:12                              -6:08     | 40 title; total na linha abaixo
 | ▶   Passo 10 s      1,0x      Total 9:20    | 36
 +---------------------------------------------+
-|[A]Pausar [<>]±10 s [X]1,0x [Y]Anotar [SELECT]Eventos| 36
+|[A]Pausar [<>]Buscar [Y]Anotar [SELECT]Eventos [B]Voltar| 36
 +---------------------------------------------+
 ```
 
@@ -282,6 +272,9 @@ O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o 
 
 **FullHD**: principal x24 w1204 (onda 1204 x 400); à direita x1252 w644, Eventos (altura 560) sobre Anotações (altura 358, leitura; `Y` edita), gap 24.
 
+- Passo (`cima`/`baixo`) e velocidade (`X`) aparecem, com os botões, na linha de estado. `R1`/`R2 Marcador` é a primeira dica a sair quando falta largura.
+- Lista de eventos sem foco destaca só o evento atual (nenhum antes do primeiro). Marcadores agrupam em faixas fixas de 24/28/40 px com a contagem até `99+`.
+- Buscar segurando: no máximo um décimo da duração por segundo, parando 5 s antes do fim; o destino aparece junto ao cursor.
 - Buscar: segurar `esquerda`/`direita` acelera o passo (x1; após 1,5 s x3; após 4 s x6). A posição muda na tela na hora; o decodificador só recebe o destino 150 ms após o último passo ou ao soltar.
 - Passos: 1, 5, 10, 30, 60, 300 s. Velocidades: 0,5 / 0,75 / 1,0 / 1,25 / 1,5 / 2,0, tom preservado se a arquitetura permitir.
 - Fim da parte: emenda a próxima da sessão com toast `Parte 3 de 3`. Lacuna: `Parte 2 ausente, seguindo para a 3`. Fim da sessão: para no final.
@@ -307,11 +300,14 @@ O título identifica o alvo: `7.355 MHz · 26/12/26 12:44`. Exportar respeita o 
 
 Wide/FullHD: mesma tela em dois painéis, índice de seções (w300 / w460) à esquerda, campos à direita.
 
+Ordem das seções (as vazias são puladas e aparecem apagadas no índice; o contador conta só as que têm dados):
+
 | Seção | Campos |
 |---|---|
-| Gravação | arquivo, estado, motivo, início/fim local e UTC, duração, tamanho, formato, codificador, taxa, canais, bits, bitrate/nível FLAC, pré-gravação, pico, RMS, saturadas, perdidas |
-| Radiofrequência | sintonizada, central, banda, modo, filtro, silenciador, de-ênfase, estéreo, RDS |
-| Sinal | SNR, nível e piso (último, mín, máx, médio), medições, perdas, interrupções |
+| Resumo | banda, início, duração, SNR médio e mínimo, avaliação, SINPO, comentário (até 3 linhas), emissora original; em duas colunas quando cabem |
+| Suas anotações | emissora, país, idioma, SINPO, avaliação, etiquetas, comentário (`Adicionar` se vazio) |
+| Radiofrequência | sintonizada, central, banda, modo, filtro, silenciador, de-ênfase, estéreo |
+| Sinal | SNR, nível e piso (último, mín, máx, médio), medições, perdas, interrupções; nota única "Níveis em dBFS, não calibrados" |
 | RDS | PI, PS, PTY, radiotexto, frequências alternativas, memória usada |
 | Receptor SDR | fonte, dongle, sintonizador, ganho/AGC, taxa IQ, ppm, bias-tee, amostragem direta |
 | Equipamento | aparelho, SoC, app e versão, sistema, filtros e amplificadores |
@@ -319,6 +315,7 @@ Wide/FullHD: mesma tela em dois painéis, índice de seções (w300 / w460) à e
 | Localização | local, coordenadas, altitude, precisão, grid, fonte |
 | Eventos | tempo, tipo, detalhe; `A` toca dali |
 | Sessão | parte n de N, partes e estados; `A` abre a parte |
+| Arquivo | arquivo, estado, motivo, início/fim local e UTC, fuso, duração, tamanho, formato, codificador, taxa, canais, bits, bitrate/nível FLAC, pré-gravação, pico, RMS, saturadas, perdidas |
 
 Origem do dado: original = texto normal; anotação do usuário = ponto e rótulo `user`; `manual.*` do JSON = original com o sufixo "(estação)". Se usuário e original divergem, mostra a anotação e, abaixo em `muted`, `Original: ...`. Campos `null` não ocupam linha: vão para "Indisponíveis" ao fim. Seção toda nula: "O SDR++ não registrou estes dados." RDS só com `station.rds` presente; `location: null` = "Localização desativada nesta gravação."
 
@@ -328,11 +325,11 @@ Origem do dado: original = texto normal; anotação do usuário = ponto e rótul
 +---------------------------------------------+
 | Anotações · 7.355 MHz 26/12/26 12:44        | 40
 +---------------------------------------------+
-|>Emissora              Rádio Exemplo •     > | 46
+|>Avaliação           ◀ ★★★★☆ ▶               | 46
+| Emissora              Rádio Exemplo •     > | 46
 | País                  Brasil •            > | 46
 | Idioma                Não informado       > | 46
 | SINPO                 45344 •             > | 46
-| Avaliação           ◀ ★★★★☆ ▶               | 46
 | Etiquetas             DX, noturna •       > | 46
 | Comentário            Sinal estável co... > | 46
 | RDS: EXEMPLO    Repetir copia da anterior   | 40 contexto da linha
@@ -341,8 +338,8 @@ Origem do dado: original = texto normal; anotação do usuário = ponto e rótul
 +---------------------------------------------+
 ```
 
-- `esquerda`/`direita` em Avaliação: vazio, 1 a 5. `Y` preenche **só campos vazios** de emissora, país e idioma com os da última gravação anotada; toast lista o que copiou. `X` limpa o campo; toast `Emissora limpa · X desfaz` (enquanto o foco não sair da linha).
-- Wide: formulário w680 + contexto w552 (dados originais, para consultar ao anotar). FullHD: + sessão.
+- Avaliação é o primeiro campo e o foco inicial. `esquerda`/`direita` em Avaliação: vazio, 1 a 5 (do vazio, direita dá 1 e esquerda dá 5). `Y` preenche **só campos vazios** de emissora, país e idioma com os da última gravação anotada; toast lista o que copiou. `X` limpa o campo; toast `Emissora limpa · X desfaz`. O desfazer (um nível) vale para a mesma linha ou enquanto o campo seguir vazio, e também reverte o `Y`.
+- Wide: formulário w680 + contexto w552 (dados originais, para consultar ao anotar). FullHD: + sessão, só quando há várias partes. Etiquetas em até 2 linhas; comentário em até 3 (focado, no Compact) ou 6.
 - Falha ao gravar: faixa `bad` fixa "Anotação não salva: <motivo>. [A] Tentar de novo"; o valor digitado permanece.
 
 **Seletor** (emissora, país, idioma, etiquetas)
@@ -358,7 +355,7 @@ Origem do dado: original = texto normal; anotação do usuário = ponto e rótul
 |[A]Escolher [X]Digitar [Y]Favorito [B]Voltar | 36
 ```
 
-Ordem: valor atual, sugestões (memória, RDS), favoritos, 5 recentes, todas. Sem duplicatas. Sugestão nunca é aplicada sozinha. País e idioma: lista ISO em pt-BR embutida, recentes primeiro. Etiquetas: seleção múltipla com caixas; `A` marca, `B` conclui. `L1`/`L2` pulam página; em listas > 50, `R1`/`R2` pulam a letra inicial.
+Ordem: valor atual, sugestões (memória, RDS), favoritos, 5 usados recentemente, todos (A-Z). Sem duplicatas. Sugestão nunca é aplicada sozinha. País e idioma: lista ISO em pt-BR embutida, recentes primeiro. Etiquetas: seleção múltipla com caixas; `A` marca, `B` conclui. `L1`/`L2` pulam página; em listas > 50, `R1`/`R2` pulam a letra inicial.
 
 **SINPO** (Compact: 5 colunas de 112, gap 12, x16)
 
@@ -384,9 +381,11 @@ Ciclo da nota: `–`, 1 a 5, sem dar a volta. Primeira `cima` num campo vazio va
 |  q  w  e  r  t  y  u  i  o  p               | 54
 |  a  s  d  f  g  h  j  k  l  ç               | 54
 |  z  x  c  v  b  n  m  ,  .  -               | 54
-|[X]Apagar [Y]Espaço [R1]ABC [R2]áé/123 [START]OK| 36
+| [R1]Aa [R2]áé #? [SELECT]acento [L1][L2]cursor | 34 legenda
+|[X]Apagar (segure: tudo) [Y]Espaço [START]OK | 36
 ```
 
+- Sem sugestões por prefixo, a faixa mostra `Sem sugestões` (o teclado não se move). Segurar `X` por 0,8 s apaga tudo.
 - `A` digita; `X` apaga (repete); `Y` espaço; `L1`/`L2` cursor; `R1` minúscula/Maiúscula/CAIXA; `R2` alterna letras, acentos (`á à â ã é ê í ó ô õ ú ü ç ñ`) e símbolos; `SELECT` percorre os acentos da última letra; `START` conclui; `B` cancela (com texto alterado, pergunta "Descartar texto?", foco em `Continuar`).
 - O D-pad dá a volta nas bordas. `cima` na 1ª fileira entra nas sugestões; `A` completa e conclui. Maiúscula automática no início.
 - Limites: emissora 80, etiqueta 32, comentário 2000 caracteres; contador a partir de 80 %. Comentário usa 3 linhas de campo (100 px) e esconde as sugestões no Compact.
@@ -397,11 +396,12 @@ Ciclo da nota: `–`, 1 a 5, sem dar a volta. Primeira `cima` num campo vazio va
 | Gravações  Sessões [SELECT]             87% | 40
 | 412 sessões · Data, recentes                | 32
 |>7.355 MHz   Rádio Exemplo           1:32:10 | 62
-| 26/12/26 12:44 · 3 partes  [! FALTA PARTE]  |
+| 26/12 12:44 · WFM · FM · 3 partes [! FALTA] |
 | ...                                         |
-|[A]Tocar [X]Filtrar [>]Partes [START]Menu    | 36
+|[A]Tocar [X]Filtrar [Y]Anotar [>]Partes [START]Menu| 36
 ```
 
+- Linha 2: data, modo, banda e `N partes` (nada se for uma só); `+` na duração de sessão ativa.
 - `A` toca a partir da primeira parte tocável. `direita` abre as partes (RecordingRow com `Parte n`); no Wide/FullHD elas ficam no painel direito.
 - Várias frequências: mostra a da primeira parte + `+2`. Parte que falta entre as presentes: linha fantasma tracejada `Parte 2 ausente`, sem foco. Partes finais ausentes não são dedutíveis: não afirmar que a sessão está completa.
 - Sessão com parte ativa: chip GRAVANDO. Sessão de 1 parte aparece normalmente. Excluir age numa parte por vez.
@@ -418,10 +418,12 @@ Ciclo da nota: `–`, 1 a 5, sem dar a volta. Primeira `cima` num campo vazio va
 | Emissora             Todas                > | 46
 | Avaliação          ◀ 3 ou mais ▶            | 46
 | Estado             ◀ Todos ▶                | 46
+| Só com várias partes ◀ Não ▶                | 46
+| Limpar tudo                                 | 46
 |[A]Escolher [<>]Mudar [X]Limpar [B]Ver lista | 36
 ```
 
-- Efeito imediato, sem "Aplicar". `X` limpa a linha; segunda vez seguida em linha já vazia limpa todas. `A` em Banda, Modo e Emissora abre seleção múltipla só com valores existentes na biblioteca.
+- Efeito imediato, sem "Aplicar". `X` limpa a linha; segunda vez seguida em linha já vazia limpa todas. Limpar tudo mostra `Filtros limpos · X desfaz` por 2,5 s (qualquer outro aperto encerra). A contagem usa a mesma frase na barra e no menu de exportação, e o resumo fica em `accent` com filtro ativo. A seleção múltipla abre no primeiro item marcado. `A` em Banda, Modo e Emissora abre seleção múltipla só com valores existentes na biblioteca.
 - Ordenar: data (recentes/antigas), frequência (crescente/decrescente), emissora A-Z, duração, avaliação. Ausentes sempre no fim.
 - Data: Todas, Hoje, 7 dias, 30 dias, Este ano, Intervalo (dois seletores dia/mês/ano). Avaliação: Todas, 1 a 5 ou mais, Sem avaliação. Estado: Todos, Completas, Incompletas, Gravando, Com problema.
 - Pesquisa: teclado virtual, sem distinção de acento/caixa, em emissora, frequência (`7355`, `7.355`), etiquetas, comentário e nome do arquivo. Filtra ao concluir. Filtros persistem até sair; a ordenação persiste sempre.
@@ -438,7 +440,7 @@ Ciclo da nota: `–`, 1 a 5, sem dar a volta. Primeira `cima` num campo vazio va
 | Tocar partes em sequência   ◀ Sim ▶         | 46
 | Reduzir movimento    ◀ Não ▶                | 46
 | Armazenamento e cache                     > | 46 uso, limpar ondas, reconstruir índice
-| Sobre e licenças                          > | 46
+| Sobre e licenças (linhas longas quebram)  > | 46
 |[A]Abrir [<>]Mudar [B]Voltar                 | 36
 ```
 
@@ -507,10 +509,10 @@ Bloco centrado: ícone 48/58/86 px, título `font.title`, até 2 linhas `font.bo
 | Áudio ausente | Áudio não encontrado | Nome do arquivo. Detalhes e anotações continuam disponíveis. | `B` Voltar |
 | Decodificação falhou | Não foi possível tocar | Motivo curto. A gravação pode estar incompleta. | `A` Tentar de novo, `B` Voltar |
 | Saída de áudio falhou | Sem saída de áudio | Feche outros aplicativos de áudio. | `A` Tentar de novo |
-| Sem anotações | (na linha) Não informado | | |
+| Sem anotações | (na linha) `Adicionar`; no Player, `Sem anotações.` | | `Y` Anotar |
 
 - Primeira indexação: lista já utilizável e crescente; no resumo, `Indexando 820 de 2.340` + ProgressBar de 6 px. Total desconhecido: `Indexando · 820`. Não ordenar de novo sob o foco: novos itens entram sem mover a linha focada na tela.
-- Reindexação incremental: só o ícone na TopBar. Itens com problema: ao fim, toast `3 itens com problema`; localizáveis em Estado = Com problema.
+- Reindexação incremental: só o ícone na TopBar. Itens com problema: contados na linha de resumo (`· 3 com problema`), sem toast; localizáveis em Estado = Com problema.
 - Abertura do app: primeiro quadro com a estrutura e o índice salvo; nenhuma tela de abertura.
 
 ## 6. Controles
@@ -543,7 +545,7 @@ Regra única dos ombros: **1 = anterior/acima, 2 = próximo/abaixo**. Divergênc
 
 - Detecção pelo device tree (`model` + `compatible`), com as mesmas palavras do SDR++: `rg35xx-h`, `x55`, `air x`/`mangmi`, `r36s`/`r35s`/`rk3326`.
 - O perfil só muda o desenho do KeyGlyph e as descrições (`A (direita)`). Quem corrige um mapeamento SDL invertido é `Trocar A e B` / `Trocar X e Y`, aplicado antes das funções.
-- Aparelho desconhecido, na primeira abertura: "Aperte o botão com a letra **A**" e depois "**X**"; o resultado define as trocas. 8 s sem resposta = padrões. Nos conhecidos não aparece.
+- Aparelho desconhecido, na primeira abertura: "Vamos conferir os botões", "1 de 2": "Aperte o botão com a letra **A**" e depois "**X**"; o resultado define as trocas. 8 s sem resposta = padrões, com o toast `Padrão mantido. Ajuste em Configurações, Controles`. Nos conhecidos não aparece.
 - Os rodapés mostram o botão real do aparelho, com trocas e remapeamento.
 - **L1 + R1 por 3 s restaura os padrões** em qualquer tela, com contagem visível a partir de 1 s.
 
@@ -594,15 +596,15 @@ Largura medida no Compact (limite 616 px; fonte 18).
 
 | Tela | Dicas, em ordem | px |
 |---|---|---|
-| Gravações | A Tocar, X Filtrar, Y Anotar, direita Detalhes, START Menu | 582 |
-| Sessões | A Tocar, X Filtrar, direita Partes, START Menu | < 582 |
-| Player | A Pausar, esq/dir ±10 s, X 1,0x, Y Anotar, SELECT Eventos | 575 |
+| Gravações | A Tocar (ou Detalhes), X Filtrar, Y Anotar, direita Detalhes, START Menu | 582 |
+| Sessões | A Tocar, X Filtrar, Y Anotar, direita Partes, START Menu | <= 616 |
+| Player | A Pausar, esq/dir Buscar, R1 R2 Marcador (opcional), Y Anotar, SELECT Eventos, B Voltar | <= 616 |
 | Eventos | A Ir para, B Fechar, R1 R2 Marcador | 378 |
 | Detalhes | A Tocar, Y Anotar, R1 R2 Seção, B Voltar | 459 |
 | Anotações | A Editar, X Limpar, Y Repetir última, B Voltar | 514 |
 | Seletor | A Escolher, X Digitar, Y Favorito, B Voltar | 485 |
 | SINPO | esq/dir Campo, cima/baixo Nota, X Limpar, A Concluir | 430 |
-| Teclado | X Apagar, Y Espaço, R1 ABC, R2 áé/123, START OK | 541 |
+| Teclado | X Apagar (segure: tudo), Y Espaço, START OK, B Cancelar | <= 616 |
 | Filtros | A Escolher, esq/dir Mudar, X Limpar, B Ver lista | 473 |
 | Configurações | A Abrir, esq/dir Mudar, B Voltar | 303 |
 | Pasta | A Abrir, X Usar esta, B Voltar | 346 |
@@ -635,7 +637,7 @@ Rótulos seguem o contexto: `Pausar`/`Tocar`; dica de ação indisponível some 
 | Anel | `text.muted` | Tipo desconhecido (mostra o nome bruto) |
 
 - Tamanho 12/14/20 px. x = `position_s` / duração. Posição negativa ou além da duração: preso à borda, com o valor original na lista. Sem `position_s` válido: só na lista.
-- Distância < tamanho + 2 px: agrupa num círculo com a contagem (`9+` acima de 9), na cor de maior gravidade: `bad`, `warn`, `accent`, demais. R1/R2 ainda percorrem evento a evento.
+- Faixas fixas de 24/28/40 px; dois ou mais na mesma faixa viram uma pílula com a contagem (até `99+`), na cor de maior gravidade: `bad`, `warn`, `accent`, demais. R1/R2 ainda percorrem evento a evento.
 - R1 volta ao evento anterior; se passaram menos de 2 s dele, ao que vem antes. Saltos caem 2 s antes do evento, nunca abaixo de 0. Ao saltar, o rótulo do evento substitui a linha de metadados por 3 s.
 - Trecho entre `signal_lost` e `signal_recovered`: onda com 45 % de opacidade. Sem recuperação: até o fim.
 - `events_truncated`: aviso no fim da lista, "Só os primeiros 500 eventos foram registrados".

@@ -211,3 +211,39 @@ O aplicativo já parece um produto: foco forte, estados legíveis sem depender d
 
 ## Correção
 
+Feita em 2026-12-26, em `master`. Todos os itens foram tratados. Capturas "depois" em `../screenshots/review2-depois/`, com os mesmos nomes das de antes (`det10` e `det11` mostram Eventos e Sessão na nova ordem; `lib-ativa-toast` mostra os detalhes da ativa, sem o aviso antigo).
+
+| Item | Gravidade | Correção | Commit | Verificação |
+|---|---|---|---|---|
+| R2-01 | Alto | Segurar anda no máximo 1/10 da duração por segundo e para 5 s antes do fim; destino junto ao cursor (`core/seek_limit.h`) | `9439517` | `test_seek` |
+| R2-02 | Alto | Full HD com dois painéis (detalhe de 808 px), Resumo no topo e eventos abaixo | `af15cce` | capturas 1920 |
+| R2-03 | Médio | Seção Resumo primeiro; seções vazias puladas e apagadas no índice; `UTC-3` em vez de minutos; nota única de dBFS | `af15cce` | capturas; `test_metadata` |
+| R2-04 | Médio | `Parte N` na linha 2 quando a sessão tem várias partes | `ddc6794` | capturas |
+| R2-05 | Médio | Rodapé com Voltar e Marcador; passo e velocidade com os botões na linha de estado | `9439517` | capturas |
+| R2-06 | Médio | Aviso no lugar do rodapé, com tom; some no próximo aperto e ao trocar de tela; itens com problema vão para o resumo | `394e32c` | capturas |
+| R2-07 | Médio | Foco inicial no primeiro item que toca; em item que não toca, `A` abre Detalhes | `394e32c` | capturas |
+| R2-08 | Médio | Marcadores em faixas fixas com contagem até `99+` | `ddc6794` | capturas com 500 eventos |
+| R2-09 | Médio | Sem foco, só o evento atual é destacado | `9439517` | capturas |
+| R2-10 | Médio | Menu reordenado, Filtros removido, excluir em vermelho entre divisórias, exportação direta sem filtro | `ddc6794` | capturas |
+| R2-11 | Médio | Avaliação é o primeiro campo e o foco inicial; colunas alinhadas | `ddc6794` | capturas |
+| R2-12 | Médio | Etiquetas em 2 linhas, comentário em 3 ou 6; `Adicionar` nos vazios; painéis do Full HD revistos | `ddc6794` | capturas |
+| R2-13 | Médio | `A` na biblioteca vazia abre o seletor de pasta | `ddc6794` | capturas |
+| R2-14 | Médio | Tela de baixo reflui ao lado das folhas; Sobre quebra linhas | `7a352e9` | capturas 1280 e 1920 |
+| R2-15 | Médio | Painel atualiza quando a onda entra no cache; miniatura mostra o trecho tocado | `ddc6794` | capturas |
+| R2-16 | Baixo | Hz e unidade menores; colunas de frequência mais estreitas | `af15cce` | capturas |
+| R2-17 | Baixo | Título `Player`; ícone de parado no fim | `9439517` | capturas |
+| R2-18 | Baixo | Descrição do evento em Detalhes alinhada ao marcador. As duas listas seguem com código próprio: medidas e interação diferem, unificar não muda o que se vê | `f1a2054` | capturas |
+| R2-19 | Baixo | Legenda de L/R/SELECT, segurar X apaga tudo, `Sem sugestões`. SINPO já mostrava A e B no rodapé | `f1a2054` | capturas |
+| R2-20 | Baixo | Assistente diz o que faz e a etapa; ao expirar, avisa onde ajustar | `f1a2054` | capturas |
+| R2-21 | Baixo | Linha 2 com data, modo, banda e partes; `+` na ativa; Y Anotar; filtro "Só com várias partes"; rodapé de total removido | `f1a2054`, `0774c07` | `test_query`; capturas |
+| R2-22 | Baixo | `X` desfaz "Limpar", linha Limpar tudo, seletor abre no marcado, contagem igual em todo lugar | `f1a2054`, `d03be7a` | capturas; aparelho |
+| R2-23 | Baixo | Desfazer de um nível, inclusive do `Y` | `f1a2054` | capturas |
+| R2-24 | Baixo | Nomes de banda em pt-BR (CSV mantém o bruto); `Usados recentemente` e `Todos (A-Z)`; data sem o ano corrente na lista | `f1a2054` | `test_format`; capturas |
+| R2-25 | Baixo | `Sem anotações.` com o glifo do botão vigente | `ddc6794` | capturas |
+
+### Verificação geral
+
+- Testes no PC: 21 de 21, também com ASan/UBSan. Cross aarch64 e `check-binary.sh`: GLIBC_2.27.
+- RG35XX H, dados sintéticos, por `RADIOLOG_SCRIPT`: biblioteca, player (busca segurada, eventos, menu), detalhes, anotações, seletor, teclado (segurar `X`), filtros, menu, sessões e partes. O teste achou que "Limpar tudo" pelo segundo `X` não era desfeito; corrigido e repetido no aparelho.
+- CPU e memória sem diferença em relação à versão anterior (`../benchmarks.md`).
+- Full HD e Wide só foram conferidos no PC; R36S, X55 e Air X não foram testados.
