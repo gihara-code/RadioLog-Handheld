@@ -91,3 +91,6 @@ Formato previsível para ferramentas (RFC 4180). O Excel em português exige imp
 - **Fontes:** o ImGui 1.92 rasteriza os glifos sob demanda; não é preciso listar faixas, só limitar os tamanhos aos 5 do perfil.
 - **Perfil manual:** se não cabe na largura, volta ao automático.
 - **L1 + R1** (restaurar): botões físicos, antes de trocas e remapeamento, como no SDR++.
+
+## Saída de áudio fechada quando parada
+Pausado ou no fim, o `Player` fecha o dispositivo após 2 s e reabre ao tocar. Aberto e em pausa, o SDL seguia puxando silêncio (4,8 % de um núcleo no RG35XX H; 0,1 % depois).

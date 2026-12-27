@@ -124,6 +124,10 @@ struct Player::Impl {
     size_t pendingOffset = 0;                   // em amostras
     int decodeIndex = -1;
     bool sinkOpen = false, sinkPaused = true;
+    // Saida parada ha este tempo e fechada: aberta ela segue puxando silencio
+    // (~5 % de um Cortex-A53, medido em docs/benchmarks.md).
+    static constexpr std::chrono::seconds IDLE_CLOSE{ 2 };
+    std::chrono::steady_clock::time_point idleSince{};
 
     std::thread thread;
 
@@ -191,6 +195,7 @@ struct Player::Impl {
         sinkOpen = true;
         sinkPaused = true;
         sink->setPaused(true);
+        idleSince = std::chrono::steady_clock::now();
         const double latency = sink->latencyS();
         std::lock_guard<std::mutex> lock(statusMutex);
         latencyS = latency;
@@ -213,6 +218,7 @@ struct Player::Impl {
         if (sinkOpen && sinkPaused != paused) {
             sink->setPaused(paused);
             sinkPaused = paused;
+            idleSince = std::chrono::steady_clock::now();
         }
     }
 
@@ -594,6 +600,8 @@ struct Player::Impl {
         } else if (now == PlayState::Paused) {
             produce(CAPACITY);
         }
+        if (state() != PlayState::Playing && sinkOpen && std::chrono::steady_clock::now() - idleSince >= IDLE_CLOSE)
+            closeSink();
     }
 
     int currentIndex = -1;
@@ -611,8 +619,12 @@ struct Player::Impl {
                 const auto ready = [this] { return !commands.empty(); };
                 if (now == PlayState::Playing)
                     commandReady.wait_for(lock, std::chrono::milliseconds(40), ready);
-                else if (now != PlayState::Paused || full)
-                    commandReady.wait(lock, ready);
+                else if (now != PlayState::Paused || full) {
+                    if (sinkOpen)
+                        commandReady.wait_until(lock, idleSince + IDLE_CLOSE, ready);
+                    else
+                        commandReady.wait(lock, ready);
+                }
                 if (!commands.empty()) {
                     command = std::move(commands.front());
                     commands.pop_front();

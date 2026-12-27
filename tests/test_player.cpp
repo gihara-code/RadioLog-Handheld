@@ -376,6 +376,25 @@ TEST_CASE("dispositivo perdido, suspensao e saida indisponivel")
     CHECK(rig.player.status().error.empty());
 }
 
+TEST_CASE("saida parada e fechada e volta ao tocar")
+{
+    Rig rig;
+    rig.load({ "audio/cbr_25s.mp3" });
+    REQUIRE(rig.state(PlayState::Playing));
+    rig.pump(48000);
+    rig.player.pause();
+    REQUIRE(rig.state(PlayState::Paused));
+    const double position = rig.player.status().positionS;
+    CHECK(rig.until([&](const PlayerStatus&) {
+        std::lock_guard<std::mutex> lock(rig.device.mutex);
+        return rig.device.closes == 1;
+    }));
+    rig.player.play();
+    REQUIRE(rig.state(PlayState::Playing));
+    CHECK(rig.device.opens == 2);
+    CHECK(rig.player.status().positionS == doctest::Approx(position).epsilon(0.02));
+}
+
 TEST_CASE("comandos em rajada e destruicao durante a reproducao")
 {
     Rig rig;
