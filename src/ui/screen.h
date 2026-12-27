@@ -35,6 +35,7 @@ Layout computeLayout(DisplaySize display, const Settings& settings);
 struct Hint {
     Action action;
     std::string text;               // "Tocar"
+    bool optional = false;          // a primeira a sair se o rodape nao couber
 };
 
 enum class ScreenId { Library, Sessions, Player, Details, Annotations, Filters, Settings };

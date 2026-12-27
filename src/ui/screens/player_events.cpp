@@ -63,7 +63,8 @@ void drawEventList(const Rect& rect, const EventData& data, widgets::ListState& 
         const RecordingEvent& event = data.events[i];
         const Rect row{ area.x, area.y + (i - list.first) * step, width, step - gap };
         const bool selected = i == list.selected;
-        widgets::row(row, selected && !focused, selected && focused);
+        // Sem foco so o evento atual e marcado; antes do primeiro, nenhum.
+        widgets::row(row, !focused && (int)i == current, selected && focused);
         const uint32_t muted = selected && focused ? theme::TEXT_ON_FOCUS : theme::TEXT_MUTED;
         Rect inner = kit::inset(row, m.space[2], m.space[0] / 2);
         const std::string detail = playerEventDetail(event);

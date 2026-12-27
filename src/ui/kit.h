@@ -84,6 +84,9 @@ void frequency(const Rect& rect, Opt<double> hz, bool hero, widgets::Align align
 float frequencyWidth(Opt<double> hz, bool hero);
 float chipWidth(const std::string& value, widgets::Chip kind);
 float keyWidth(Button button);
+// Par de setas do direcional (esquerda/direita ou cima/baixo) como uma tecla.
+float arrowsWidth();
+void arrowsGlyph(const Rect& rect, bool horizontal);
 void button(const Rect& rect, const std::string& label, bool focused, bool danger = false);
 // Folha lateral (tela cheia no Compact). area = Rect recebido pelo overlay.
 // Desenha fundo e titulo ("" = sem) e devolve o miolo.

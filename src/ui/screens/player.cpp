@@ -1,5 +1,6 @@
 #include "core/format.h"
 #include "core/fs_util.h"
+#include "core/seek_limit.h"
 #include "audio/play_item.h"
 #include "ui/kit.h"
 #include "ui/screens/annotations_shared.h"
@@ -109,7 +110,7 @@ public:
             else {
                 const int factor = event.phase == Phase::Press || event.heldMs < 1500 ? 1
                     : event.heldMs < 4000 ? 3 : 6;
-                seek(direction * app.settings.seekStepS * factor);
+                seek(direction * app.settings.seekStepS * factor, event.phase == Phase::Repeat);
             }
             return true;
         }
@@ -152,6 +153,7 @@ public:
                 }
                 else if (!data->events->events.empty()) {
                     eventsFocus = true;
+                    // Antes do primeiro evento, o cursor vai para o proximo.
                     list.selected = (size_t)std::max(0, currentEvent());
                 }
                 return true;
@@ -181,8 +183,8 @@ public:
 
     std::vector<Hint> hints() const override {
         if (eventsFocus) {
-            return { { Action::Confirm, "Ir para" }, { Action::Back, "Voltar à onda" },
-                { Action::SectionPrevious, "Marcador" } };
+            return { { Action::Confirm, "Ir para" }, { Action::SectionPrevious, "Marcador" },
+                { Action::Back, "Voltar à onda" } };
         }
         const RecordingSummary* item = current();
         if (!item) { return { { Action::Back, "Voltar" } }; }
@@ -192,12 +194,12 @@ public:
         if (failed) { out.push_back({ Action::Confirm, "Tentar de novo" }); }
         else if (!blocked) {
             out.push_back({ Action::Confirm, status.state == PlayState::Playing ? "Pausar" : "Tocar" });
-            out.push_back({ Action::Left, "\xC2\xB1" + stepLabel(app.settings.seekStepS) });
-            out.push_back({ Action::Filter, speedLabel(status.speed) });
+            out.push_back({ Action::Left, "Buscar" });
+            if (!data->events->events.empty()) { out.push_back({ Action::SectionPrevious, "Marcador", true }); }
         }
         if (!item->recordingId.empty()) { out.push_back({ Action::Annotate, "Anotar" }); }
         out.push_back({ Action::Alternate, "Eventos" });
-        if (failed || blocked) { out.push_back({ Action::Back, "Voltar" }); }
+        out.push_back({ Action::Back, "Voltar" });
         return out;
     }
 
@@ -236,6 +238,7 @@ public:
         if (!eventsFocus) {
             // Sem foco a lista acompanha a reproducao.
             list.selected = (size_t)std::max(0, currentEvent());
+            if (currentEvent() < 0) { list.first = 0; }
         }
         Rect content = kit::inset(kit::panelContent(side, title), -m.space[1], 0);
         drawEventList(content, events, list, visible, currentEvent(), eventsFocus);
@@ -401,14 +404,18 @@ private:
         return isLoaded() ? app.player.status().positionS : 0.0;
     }
 
-    void seek(double delta) {
+    // held: repeticao de botao ou analogico preso, com limite de velocidade.
+    void seek(double delta, bool held) {
         if (!isLoaded()) { return; }
         const double total = duration();
-        double wanted = std::max(0.0, position() + delta);
+        const int64_t now = nowMs();
+        double wanted = held ? heldSeekTarget(position(), delta, total, (now - stepMs) / 1000.0)
+                             : std::max(0.0, position() + delta);
         if (total > 0) { wanted = std::min(wanted, total); }
+        stepMs = now;
         target = wanted;
         sent = false;
-        sendAt = nowMs() + SEEK_SEND_MS;
+        sendAt = now + SEEK_SEND_MS;
         eventCursor = -1;
     }
 
@@ -442,7 +449,7 @@ private:
         if (now < stickNext) { return; }
         stickNext = now + 200;
         if (std::fabs(s.rightX) >= std::fabs(s.rightY)) {
-            seek(s.rightX > 0 ? 1.0 : -1.0);
+            seek(s.rightX > 0 ? 1.0 : -1.0, false);
             flushSeek();
         }
         else {
@@ -657,6 +664,7 @@ private:
         }
 
         WaveParams params;
+        if (target) { params.cursorLabel = formatDuration(std::floor(*target)); }
         params.durationS = duration();
         params.positionS = position();
         params.cursor = loaded;
@@ -676,23 +684,42 @@ private:
                 widgets::Align::Center);
         }
 
+        drawStatus(status, player, total);
+    }
+
+    // Estado, passo e velocidade com o botao que os muda, e a duracao total.
+    void drawStatus(const Rect& status, const PlayerStatus& player, double total) {
+        const theme::Metrics& m = kit::metrics();
         const float icon = std::floor(m.font[(int)theme::Font::Meta] * 0.8f);
         const Rect mark{ status.x, status.y + (status.h - icon) / 2, icon, icon };
         const bool playing = player.state == PlayState::Playing;
+        const bool ended = player.state == PlayState::Ended;
         if (playing) { kit::playIcon(mark, theme::ACCENT); }
+        else if (ended) { widgets::fill(mark, theme::ACCENT); }
         else { kit::pauseIcon(mark, theme::ACCENT); }
         const std::string word = playing ? "Tocando" : player.state == PlayState::Loading ? "Abrindo…"
-            : player.state == PlayState::Ended ? "Fim" : "Pausado";
-        Rect rest{ status.x + icon + m.space[1], status.y, status.w - icon - m.space[1], status.h };
-        const float column = rest.w / 4;
-        widgets::text({ rest.x, rest.y, column, rest.h }, theme::Font::Meta, theme::TEXT, word);
-        widgets::text({ rest.x + column, rest.y, column, rest.h }, theme::Font::Meta, theme::TEXT_MUTED,
-            "Passo " + stepLabel(app.settings.seekStepS));
-        widgets::text({ rest.x + 2 * column, rest.y, column, rest.h }, theme::Font::Meta,
-            std::fabs(player.speed - 1.0) < 0.01 ? theme::TEXT_MUTED : theme::ACCENT,
-            "Velocidade " + speedLabel(player.speed), widgets::Align::Center);
-        widgets::text({ rest.x + 3 * column, rest.y, column, rest.h }, theme::Font::Meta, theme::TEXT_MUTED,
-            total > 0 ? "Total " + formatDuration(total) : std::string("Total não informado"), widgets::Align::Right);
+            : ended ? "Fim" : "Pausado";
+        const std::string step = "Passo " + stepLabel(app.settings.seekStepS);
+        const std::string speed = "Velocidade " + speedLabel(player.speed);
+        const std::string length = total > 0 ? "Total " + formatDuration(total) : std::string("Total não informado");
+        const Button filter = buttonFor(kit::controls(), Action::Filter);
+        const float inside = m.space[0], arrows = kit::arrowsWidth(), key = kit::keyWidth(filter);
+        const float widths[4] = { icon + m.space[1] + widgets::textWidth(theme::Font::Meta, word),
+            arrows + inside + widgets::textWidth(theme::Font::Meta, step),
+            key + inside + widgets::textWidth(theme::Font::Meta, speed),
+            widgets::textWidth(theme::Font::Meta, length) };
+        const float gap = std::max(m.space[1], (status.w - widths[0] - widths[1] - widths[2] - widths[3]) / 3);
+        float x = status.x;
+        widgets::text({ x + icon + m.space[1], status.y, widths[0], status.h }, theme::Font::Meta, theme::TEXT, word);
+        x += widths[0] + gap;
+        kit::arrowsGlyph({ x, status.y, arrows, status.h }, false);
+        widgets::text({ x + arrows + inside, status.y, widths[1], status.h }, theme::Font::Meta, theme::TEXT_MUTED, step);
+        x += widths[1] + gap;
+        widgets::keyGlyph({ x, status.y, key, status.h }, filter, kit::deviceProfile());
+        widgets::text({ x + key + inside, status.y, widths[2], status.h }, theme::Font::Meta,
+            std::fabs(player.speed - 1.0) < 0.01 ? theme::TEXT_MUTED : theme::ACCENT, speed);
+        widgets::text({ status.x, status.y, status.w, status.h }, theme::Font::Meta, theme::TEXT_MUTED, length,
+            widgets::Align::Right);
     }
 
     void drawParts(const Rect& rect, const RecordingSummary& item) {
@@ -777,7 +804,7 @@ private:
 
     Opt<double> target;             // destino da busca em curso
     bool sent = false;
-    int64_t sendAt = 0, stickNext = 0;
+    int64_t sendAt = 0, stickNext = 0, stepMs = 0;
 
     widgets::ListState list;
     size_t visible = 1;

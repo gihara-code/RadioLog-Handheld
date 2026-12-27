@@ -492,6 +492,18 @@ float keyWidth(Button button) {
     }
 }
 
+float arrowsWidth() { return std::floor(sizeOf(theme::Font::Meta) * 2.0f); }
+
+void arrowsGlyph(const Rect& rect, bool horizontal) {
+    const float h = std::floor(sizeOf(theme::Font::Meta) * 1.2f), s = std::floor(h * 0.45f);
+    const Rect box{ rect.x, rect.y + (rect.h - h) / 2, rect.w, h };
+    stroke(box, theme::ACCENT, m().radiusSm, 1.0f);
+    triangle({ box.x + box.w * 0.27f - s / 2, box.y + (h - s) / 2, s, s }, horizontal ? Dir::Left : Dir::Up,
+        theme::ACCENT);
+    triangle({ box.x + box.w * 0.73f - s / 2, box.y + (h - s) / 2, s, s }, horizontal ? Dir::Right : Dir::Down,
+        theme::ACCENT);
+}
+
 void button(const Rect& rect, const std::string& label, bool focused, bool danger) {
     widgets::fill(rect, danger ? theme::REC : focused ? theme::BG_FOCUS : theme::BG_ROW, m().radiusMd);
     if (focused) {

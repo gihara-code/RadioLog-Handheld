@@ -18,6 +18,7 @@ struct WaveParams {
     int zoom = 1;                   // 1..32
     double prerollS = 0;
     const std::vector<RecordingEvent>* events = nullptr; // em ordem de tempo
+    std::string cursorLabel;        // destino da busca em curso, junto ao cursor
 };
 
 class WaveView {

@@ -294,6 +294,17 @@ void WaveView::draw(const Rect& wave, const Rect& lane, const WaveParams& p) {
         widgets::fill({ x, wave.y, w, wave.h }, theme::TEXT);
         const float t = m.space[2];
         kit::triangle({ x + w / 2 - t / 2, wave.y, t, t * 0.7f }, kit::Dir::Down, theme::TEXT);
+        if (!p.cursorLabel.empty()) {
+            const float width = widgets::textWidth(theme::Font::Title, p.cursorLabel) + 2 * m.space[2];
+            const float height = widgets::lineHeight(theme::Font::Title);
+            // Ao lado do cursor, do lado que tiver espaco.
+            float left = x + w + m.space[1];
+            if (left + width > plot.x + plot.w) { left = x - m.space[1] - width; }
+            const Rect box{ left, wave.y + m.space[2], width, height };
+            widgets::fill(box, theme::BG_CANVAS, m.radiusSm);
+            kit::stroke(box, theme::ACCENT, m.radiusSm, 1.0f);
+            widgets::text(box, theme::Font::Title, theme::TEXT, p.cursorLabel, widgets::Align::Center);
+        }
     }
 
     if (zoom > 1) {

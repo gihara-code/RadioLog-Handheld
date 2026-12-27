@@ -2,6 +2,7 @@
 
 #include "core/folder_watch.h"
 #include "core/format.h"
+#include "core/seek_limit.h"
 #include "ui/fonts_imgui.h"
 #include "ui/kit.h"
 #include "ui/screens/settings_parts.h"
@@ -43,6 +44,7 @@ struct FooterHint {
     std::vector<FooterKey> keys;
     std::string text;
     bool keep = false;                  // nunca omitida (Voltar)
+    bool optional = false;              // sai antes das demais
 };
 
 class App {
@@ -75,6 +77,7 @@ private:
     void saveSettings();
     void dispatch(const ActionEvent& event);
     bool globalCombo(const ActionEvent& event);
+    void comboSeek(const ActionEvent& event);
     std::string playingFile() const;
     bool watching() const;
     bool filtersAsSheet() const;
@@ -121,6 +124,8 @@ private:
     int64_t lastDraw = 0, screenDeadline = 0; // 0 = nenhum
     int64_t alternateSince = 0, comboSince = 0, stickNext = 0;
     bool combosShown = false;
+    double comboTarget = 0;
+    int64_t comboSeekMs = 0;
     std::string signature;
 };
 
@@ -350,9 +355,7 @@ bool App::globalCombo(const ActionEvent& event) {
             return true;
         case Action::Left:
         case Action::Right:
-            if (event.phase != Phase::Release) {
-                player->seekBy(event.action == Action::Left ? -settings.seekStepS : settings.seekStepS);
-            }
+            if (event.phase != Phase::Release) { comboSeek(event); }
             return true;
         case Action::Filter:
             if (press && player->status().state != PlayState::Stopped) {
@@ -368,6 +371,23 @@ bool App::globalCombo(const ActionEvent& event) {
         default:
             return false;
     }
+}
+
+// SELECT + esquerda/direita segurado tem o mesmo limite do Player.
+void App::comboSeek(const ActionEvent& event) {
+    const double step = event.action == Action::Left ? -settings.seekStepS : settings.seekStepS;
+    const PlayerStatus status = player->status();
+    const int64_t now = nowMs();
+    if (event.phase == Phase::Press) {
+        player->seekBy(step);
+        comboTarget = std::max(0.0, status.positionS + step);
+        if (status.durationS) { comboTarget = std::min(comboTarget, *status.durationS); }
+    }
+    else {
+        comboTarget = heldSeekTarget(comboTarget, step, status.durationS.value_or(0), (now - comboSeekMs) / 1000.0);
+        player->seekTo(comboTarget);
+    }
+    comboSeekMs = now;
 }
 
 void App::dispatch(const ActionEvent& event) {
@@ -493,7 +513,8 @@ void App::drawTopBar(const Rect& bar) {
         add(0, view && !view->complete ? "Indexando \xC2\xB7 " + std::to_string(view->items.size()) : "",
             !view || view->complete);
     }
-    const std::string audio = audioText();
+    // No Player a posicao ja esta na tela.
+    const std::string audio = id == ScreenId::Player ? std::string() : audioText();
     if (!audio.empty()) { add(1, audio, true); }
     if (const Opt<int> battery = platform->batteryPercent()) { add(2, std::to_string(*battery) + "%", false); }
     add(3, clockText(), false);
@@ -550,7 +571,7 @@ void App::drawTopBar(const Rect& bar) {
     if (title.empty()) {
         const RecordingSummary* item = kit::findItem(context->view, stack.back().metadataFile);
         switch (id) {
-            case ScreenId::Player: title = "Tocando"; break;
+            case ScreenId::Player: title = "Player"; break;
             case ScreenId::Details: title = item ? kit::itemTitle(*item) : "Detalhes"; break;
             case ScreenId::Annotations:
                 title = item ? "Anotações \xC2\xB7 " + kit::itemTitle(*item) : "Anotações";
@@ -609,13 +630,15 @@ void App::drawFooter(const Rect& bar) {
         add(Action::Exit, "Sair");
     }
     else {
-        for (const Hint& hint : top().hints()) { add(hint.action, hint.text); }
+        for (const Hint& hint : top().hints()) {
+            add(hint.action, hint.text);
+            hints.back().optional = hint.optional;
+        }
     }
 
     const float gap = kit::profile() == UiProfile::FullHd ? 26 : kit::profile() == UiProfile::Wide ? 18 : 14;
     auto keyWidthOf = [&](const FooterKey& k) {
-        return k.kind == FooterKey::Kind::Single ? kit::keyWidth(k.button)
-                                                 : std::floor(m.font[(int)theme::Font::Meta] * 2.0f);
+        return k.kind == FooterKey::Kind::Single ? kit::keyWidth(k.button) : kit::arrowsWidth();
     };
     auto widthOf = [&](const FooterHint& hint) {
         float width = widgets::textWidth(theme::Font::Meta, hint.text);
@@ -629,6 +652,11 @@ void App::drawFooter(const Rect& bar) {
     };
     const float limit = bar.w - 2 * m.margin;
     while (!hints.empty() && total() > limit) {
+        auto extra = std::find_if(hints.begin(), hints.end(), [](const FooterHint& h) { return h.optional; });
+        if (extra != hints.end()) {
+            hints.erase(extra);
+            continue;
+        }
         auto it = hints.end();
         while (it != hints.begin() && (it - 1)->keep) { --it; }
         if (it == hints.begin()) { break; }
@@ -643,16 +671,7 @@ void App::drawFooter(const Rect& bar) {
             if (k.kind == FooterKey::Kind::Single) {
                 widgets::keyGlyph({ x, bar.y, w, bar.h }, k.button, *profile);
             }
-            else {
-                const float h = std::floor(m.font[(int)theme::Font::Meta] * 1.2f), s = std::floor(h * 0.45f);
-                const Rect box{ x, bar.y + (bar.h - h) / 2, w, h };
-                kit::stroke(box, theme::ACCENT, m.radiusSm, 1.0f);
-                const bool horizontal = k.kind == FooterKey::Kind::Horizontal;
-                kit::triangle({ box.x + w * 0.27f - s / 2, box.y + (h - s) / 2, s, s },
-                    horizontal ? kit::Dir::Left : kit::Dir::Up, theme::ACCENT);
-                kit::triangle({ box.x + w * 0.73f - s / 2, box.y + (h - s) / 2, s, s },
-                    horizontal ? kit::Dir::Right : kit::Dir::Down, theme::ACCENT);
-            }
+            else { kit::arrowsGlyph({ x, bar.y, w, bar.h }, k.kind == FooterKey::Kind::Horizontal); }
             x += w + m.space[0];
         }
         const float w = widgets::textWidth(theme::Font::Meta, hint.text);
