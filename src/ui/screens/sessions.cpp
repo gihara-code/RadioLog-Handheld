@@ -184,7 +184,7 @@ private:
         if (!session) { return rows; }
         for (size_t i : session->items) { rows.push_back({ view->items[i].part, &view->items[i] }); }
         for (int missing : session->missingParts) { rows.push_back({ missing, nullptr }); }
-        std::stable_sort(rows.begin(), rows.end(), [](const PartRow& a, const PartRow& b) { return a.part < b.part; });
+        std::stable_sort(rows.begin(), rows.end(), [](const PartRow& a, const PartRow& b) { return partOrder(a.part) < partOrder(b.part); });
         return rows;
     }
 

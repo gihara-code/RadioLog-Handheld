@@ -33,7 +33,7 @@ Style styleOf(const std::string& type) {
     if (type == "signal_recovered" || type == "audio_resumed") { return { Shape::Up, theme::GOOD, 0 }; }
     if (type == "overload") { return { Shape::Cross, theme::BAD, 3 }; }
     static const char* const squares[] = { "mode_change", "bandwidth_change", "gain_change", "agc_change",
-        "squelch_change", "stereo_change", "bias_tee_change", "iq_sample_rate_change", "audio_sample_rate_change" };
+        "capture_gain", "squelch_change", "stereo_change", "bias_tee_change", "iq_sample_rate_change", "audio_sample_rate_change" };
     for (const char* name : squares) {
         if (type == name) { return { Shape::Square, theme::TEXT, 0 }; }
     }

@@ -109,6 +109,7 @@ private:
     std::string openedFolder;           // so na thread principal (partida) e na do worker
     std::atomic<bool> scanActive{ false };
     bool problemsReported = false;
+    std::string lastPending;        // ultima exclusao pendente avisada
     std::string detected;
     uint64_t seenCatalog = 0, seenAnnotations = 0, savedAnnotations = 0;
 
@@ -275,7 +276,9 @@ void App::requestScan() {
             scanActive = false;
         },
         [this, recovered] {
-            if (!*recovered) { toast(recovered->message, true); }
+            // Pendencia antiga nao repete o aviso a cada varredura.
+            if (!*recovered && recovered->message != lastPending) { toast(recovered->message, true); }
+            lastPending = recovered->message;
             const CatalogPtr now = catalog->snapshot();
             if (std::getenv("RADIOLOG_TIMING")) {
                 std::fprintf(stderr, "t scan %.4f %zu\n", nowMs() / 1000.0, now->items.size());
@@ -328,11 +331,8 @@ void App::forgetItem(const std::string& metadataFile) {
 
 std::string App::playingFile() const {
     const PlayerStatus status = player->status();
-    if (status.state == PlayState::Stopped || status.recordingId.empty() || !context->view) { return {}; }
-    for (const RecordingSummary& item : context->view->items) {
-        if (item.recordingId == status.recordingId) { return item.metadataFile; }
-    }
-    return {};
+    if (status.state == PlayState::Stopped) { return {}; }
+    return status.key;
 }
 
 bool App::globalCombo(const ActionEvent& event) {
@@ -761,7 +761,7 @@ int App::run(const AppOptions& options) {
     annotations = std::make_unique<AnnotationStore>(paths.dataDir);
     int invalidLines = 0;
     const Status notes = annotations->load(&invalidLines);
-    deletion = std::make_unique<DeletionService>(paths.dataDir, *annotations);
+    deletion = std::make_unique<DeletionService>(paths.dataDir, *annotations, catalog.get());
     activeFolder = openedFolder = settings.recordingsFolder;
     catalog->open(activeFolder);        // cache em disco: so na partida
     folderWatch.watch(activeFolder);

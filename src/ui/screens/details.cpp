@@ -376,7 +376,7 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
         }
         else { parts.push_back(current); }
         std::stable_sort(parts.begin(), parts.end(),
-            [](const RecordingSummary* a, const RecordingSummary* b) { return a->part < b->part; });
+            [](const RecordingSummary* a, const RecordingSummary* b) { return partOrder(a->part) < partOrder(b->part); });
         int expected = 1;
         for (const RecordingSummary* other : parts) {
             for (; expected < other->part && out.size() < 1000; expected++) {
@@ -637,7 +637,7 @@ void DetailsView::drawBody(const Rect& rect, Section section, Cursor& cursor, bo
         else {
             const RecordingSummary& part = *block.part;
             const bool here = part.metadataFile == target;
-            std::string title = "Parte " + std::to_string(part.part) + (here ? " · esta" : "");
+            std::string title = "Parte " + partLabel(part.part) + (here ? " · esta" : "");
             widgets::Chip kind = widgets::Chip::Neutral;
             const std::string chip = stateChip(part, kind);
             float room = top.w;

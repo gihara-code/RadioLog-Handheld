@@ -1,4 +1,5 @@
 #include "core/format.h"
+#include "core/library_index.h"
 #include "ui/kit.h"
 #include "ui/screens/settings_parts.h"
 
@@ -102,20 +103,24 @@ class StorageSheet : public ShellScreen {
 public:
     explicit StorageSheet(AppContext& app) : app(app), bytes(std::make_shared<Opt<uint64_t>>()) {}
 
-    void enter(const Route&) override { measure(false); }
+    void enter(const Route&) override {
+        deleted = app.annotations.deletedOnes().size();
+        measure(false);
+    }
 
     bool handle(const ActionEvent& event) override {
-        if (list.handle(event, 2, 2)) { return true; }
+        if (list.handle(event, 3, 3)) { return true; }
         if (event.phase != Phase::Press || event.modified) { return event.action != Action::Menu; }
         if (event.action != Action::Confirm) { return false; }
         if (list.selected == 0) {
             measure(true);
             app.toast("Ondas em cache apagadas", false);
         }
-        else {
+        else if (list.selected == 1) {
             app.requestScan();
             app.toast("Atualizando a biblioteca", false);
         }
+        else { rebuild(); }
         return true;
     }
 
@@ -136,11 +141,14 @@ public:
         }
         row("Gravações", std::to_string(count));
         row("Áudio na pasta", formatBytes(audio));
+        row("Anotações de excluídas", std::to_string(deleted));
         row("Formas de onda em cache", *bytes ? formatBytes(**bytes) : std::string("Calculando…"));
         kit::takeTop(inner, m.space[2]);
         widgets::menuRow(kit::takeTop(inner, m.rowMenu), "Apagar formas de onda", "", list.selected == 0, false, false);
         kit::takeTop(inner, m.space[0]);
         widgets::menuRow(kit::takeTop(inner, m.rowMenu), "Atualizar biblioteca", "", list.selected == 1, false, false);
+        kit::takeTop(inner, m.space[0]);
+        widgets::menuRow(kit::takeTop(inner, m.rowMenu), "Reconstruir índice", "", list.selected == 2, false, false);
         kit::takeTop(inner, m.space[2]);
         kit::paragraph(inner, theme::Font::Meta, theme::TEXT_MUTED,
             "Apagar o cache não remove gravações nem anotações: a onda é refeita ao abrir.", 3);
@@ -151,6 +159,31 @@ public:
     }
 
 private:
+    // recordings.jsonl refeito a partir dos JSON, so sem gravacao ativa.
+    void rebuild() {
+        if (!app.view || !app.view->complete || !app.view->folderAvailable) {
+            app.toast("Aguarde a biblioteca terminar de carregar", true);
+            return;
+        }
+        if (app.view->activeRecordingPresent) {
+            app.toast("Há uma gravação em andamento", true);
+            return;
+        }
+        auto result = std::make_shared<IndexUpdate>(IndexUpdate::Failed);
+        const std::string folder = app.view->folder;
+        AppContext* context = &app;
+        kit::postUrgent(app, "rebuild-index", true,
+            [result, folder](const std::atomic<bool>&) { *result = rebuildIndex(folder); },
+            [context, result] {
+                switch (*result) {
+                    case IndexUpdate::Updated: context->toast("Índice reconstruído", false); break;
+                    case IndexUpdate::NothingToDo: context->toast("O índice já estava em dia", false); break;
+                    case IndexUpdate::Deferred: context->toast("Índice em uso; tente de novo", true); break;
+                    case IndexUpdate::Failed: context->toast("Não foi possível gravar o índice", true); break;
+                }
+            });
+    }
+
     void measure(bool clear) {
         auto result = std::make_shared<uint64_t>(0);
         std::shared_ptr<Opt<uint64_t>> holder = bytes;
@@ -170,6 +203,7 @@ private:
     AppContext& app;
     std::shared_ptr<Opt<uint64_t>> bytes;
     widgets::ListState list;
+    size_t deleted = 0;
 };
 
 class AboutSheet : public ShellScreen {

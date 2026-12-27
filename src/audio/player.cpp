@@ -75,7 +75,7 @@ private:
 struct Marker {
     uint64_t ringStart = 0;
     int index = -1;
-    std::string recordingId;
+    std::string key;
     double fileS = 0.0;
     double speed = 1.0;
     Opt<double> durationS;
@@ -298,7 +298,7 @@ struct Player::Impl {
         Marker marker;
         marker.ringStart = ringStart;
         marker.index = decodeIndex;
-        marker.recordingId = items[decodeIndex].recordingId;
+        marker.key = items[decodeIndex].key;
         marker.fileS = fileS;
         const StreamInfo& info = decoder->info();
         if (info.totalFrames)
@@ -711,7 +711,7 @@ PlayerStatus Player::status() const
     double position = 0.0;
     if (const Marker* marker = impl->audible(position)) {
         out.index = marker->index;
-        out.recordingId = marker->recordingId;
+        out.key = marker->key;
         out.positionS = position;
         out.durationS = marker->durationS;
     }

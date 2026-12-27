@@ -1,5 +1,6 @@
 #include "core/format.h"
 #include "core/fs_util.h"
+#include "audio/play_item.h"
 #include "ui/kit.h"
 #include "ui/screens/annotations_shared.h"
 #include "ui/screens/player_events.h"
@@ -52,7 +53,7 @@ public:
         const RecordingSummary* item = current();
         if (!item || item->sessionId.empty()) { return {}; }
         const int last = lastPart(item->sessionId);
-        return last > 1 ? "Parte " + std::to_string(item->part) + "/" + std::to_string(last) : std::string();
+        return last > 1 ? "Parte " + partLabel(item->part) + "/" + std::to_string(last) : std::string();
     }
 
     void enter(const Route& route) override {
@@ -66,7 +67,7 @@ public:
         sync();
         if (route.metadataFile.empty() || (returning && active)) { return; }
         const RecordingSummary* item = kit::findItem(app.view, route.metadataFile);
-        if (item && active && !item->recordingId.empty() && status.recordingId == item->recordingId) {
+        if (item && active && status.key == item->metadataFile) {
             follow(route.metadataFile);
             return;
         }
@@ -267,7 +268,7 @@ private:
             if (other.sessionId == item.sessionId && (playable(other) || &other == &item)) { out.push_back(&other); }
         }
         std::stable_sort(out.begin(), out.end(),
-            [](const RecordingSummary* a, const RecordingSummary* b) { return a->part < b->part; });
+            [](const RecordingSummary* a, const RecordingSummary* b) { return partOrder(a->part) < partOrder(b->part); });
         return out;
     }
 
@@ -284,26 +285,26 @@ private:
     void sync() {
         const PlayerStatus status = app.player.status();
         if (waiting) {
-            if (status.recordingId == waitingId || status.state == PlayState::Error) { waiting = false; }
+            if (status.key == waitingId || status.state == PlayState::Error) { waiting = false; }
             else { return; }
         }
         if (blocked || status.state == PlayState::Stopped) {
             if (!shown.empty() && app.view && !current()) { shown.clear(); }
             return;
         }
-        if (status.recordingId.empty()) { return; }
+        if (status.key.empty()) { return; }
         int index = -1;
         for (size_t i = 0; i < queue.size(); i++) {
-            if (queue[i].id == status.recordingId) { index = (int)i; }
+            if (queue[i].file == status.key) { index = (int)i; }
         }
         if (index < 0) { return; }
         if (lastIndex >= 0 && index == lastIndex + 1) {
             const int was = queue[lastIndex].part, is = queue[index].part;
             const RecordingSummary* item = kit::findItem(app.view, queue[index].file);
-            if (is > was + 1) {
+            if (was > 0 && is > was + 1) {
                 app.toast("Parte " + std::to_string(was + 1) + " ausente, seguindo para a " + std::to_string(is), false);
             }
-            else if (item) {
+            else if (item && is > 0) {
                 app.toast("Parte " + std::to_string(is) + " de " + std::to_string(lastPart(item->sessionId)), false);
             }
         }
@@ -329,12 +330,11 @@ private:
         for (const RecordingSummary* part : parts) {
             if (!playable(*part)) { continue; }
             if (part == item) { first = (int)items.size(); }
-            items.push_back({ part->recordingId.empty() ? part->metadataFile : part->recordingId,
-                joinPath(app.view->folder, part->audioFile), part->durationS });
-            queue.push_back({ part->metadataFile, items.back().recordingId, part->part });
+            items.push_back(playItem(*part, app.view->folder));
+            queue.push_back({ part->metadataFile, part->part });
         }
         waiting = true;
-        waitingId = items[first].recordingId;
+        waitingId = items[first].key;
         lastIndex = first;
         app.player.load(std::move(items), first, 0.0, play);
     }
@@ -382,7 +382,7 @@ private:
         if (blocked) { return false; }
         const PlayerStatus status = app.player.status();
         for (const Queued& entry : queue) {
-            if (entry.file == shown) { return entry.id == status.recordingId; }
+            if (entry.file == shown) { return entry.file == status.key; }
         }
         return false;
     }
@@ -721,7 +721,7 @@ private:
             const bool now = part == &item;
             const Rect box{ x, y, m.chip, m.chip };
             widgets::fill(box, now ? theme::ACCENT : theme::BG_RAISED, m.radiusSm);
-            widgets::text(box, theme::Font::Meta, now ? theme::ACCENT_INK : theme::TEXT, std::to_string(part->part),
+            widgets::text(box, theme::Font::Meta, now ? theme::ACCENT_INK : theme::TEXT, partLabel(part->part),
                 widgets::Align::Center);
             x += m.chip + m.space[0];
         }
@@ -757,7 +757,7 @@ private:
     }
 
     struct Queued {
-        std::string file, id;
+        std::string file;           // tambem a chave no Player
         int part = 1;
     };
 

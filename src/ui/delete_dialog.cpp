@@ -1,4 +1,5 @@
 #include "core/format.h"
+#include "platform/input_delete_flow.h"
 #include "ui/kit.h"
 
 #include <algorithm>
@@ -11,23 +12,19 @@ namespace radiolog {
 
 namespace {
 
-constexpr int64_t HOLD_MS = 2000;
-
 int64_t nowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-enum class Step { Planning, Confirm, Hold, Working, Failed };
+using Step = DeleteFlow::Step;
 
 // Vive mais que o dialogo: as respostas dos trabalhos caem aqui.
 struct State {
-    Step step = Step::Planning;
+    DeleteFlow flow;
     bool open = true;
     DeletePlan plan;
     DeleteResult result;
-    bool retry = false;             // Failed: oferece "Tentar de novo"
-    bool confirmSelected = false;   // passo 1: foco inicial em Cancelar
 };
 
 class DeleteDialog : public ShellScreen {
@@ -38,70 +35,29 @@ public:
     ~DeleteDialog() override { state->open = false; }
 
     void enter(const Route&) override { plan(false); }
-    void leave() override { state->open = false; }
+    void leave() override {
+        state->open = false;
+        if (state->flow.step == Step::Planning) { app.worker.cancel("delete-plan"); }
+    }
 
     bool allowsGlobalCombos() const override { return false; }
     bool wantsRepeat(Action) const override { return false; }
 
     bool handle(const ActionEvent& event) override {
-        if (event.action == Action::Filter) {
-            if (state->step == Step::Hold) {
-                if (event.phase == Phase::Press && !event.modified) { holdSince = nowMs(); }
-                else if (event.phase == Phase::Release) { holdSince = 0; }
-            }
-            return true;
-        }
-        if (event.phase != Phase::Press || event.modified) { return true; }
-        switch (state->step) {
-            case Step::Planning:
-                if (event.action == Action::Back) { app.closeOverlay(); }
-                break;
-            case Step::Confirm:
-                if (event.action == Action::Left) { state->confirmSelected = false; }
-                else if (event.action == Action::Right) { state->confirmSelected = true; }
-                else if (event.action == Action::Back) { app.closeOverlay(); }
-                else if (event.action == Action::Confirm) {
-                    if (state->confirmSelected) {
-                        state->step = Step::Hold;
-                        holdSince = 0;
-                    }
-                    else { app.closeOverlay(); }
-                }
-                break;
-            case Step::Hold:
-                if (event.action == Action::Back) { app.closeOverlay(); }
-                break;
-            case Step::Working:
-                break;              // nada interrompe a exclusao
-            case Step::Failed:
-                if (state->retry && (event.action == Action::Left || event.action == Action::Right)) {
-                    state->confirmSelected = event.action == Action::Right;
-                }
-                else if (event.action == Action::Back) { app.closeOverlay(); }
-                else if (event.action == Action::Confirm) {
-                    if (state->retry && state->confirmSelected) { plan(true); }
-                    else { app.closeOverlay(); }
-                }
-                break;
-        }
+        apply(state->flow.handle(event.action, event.phase, event.modified, nowMs()));
         return true;
     }
 
-    int redrawAfterMs() const override { return state->step == Step::Hold && holdSince ? 33 : -1; }
+    int redrawAfterMs() const override { return state->flow.holding() ? 33 : -1; }
 
     void draw(const Rect&, bool) override {
-        float held = 0;
-        if (state->step == Step::Hold && holdSince) {
+        const int64_t now = nowMs();
+        const float held = state->flow.progress(now);
+        if (state->flow.holding()) {
             // O soltar pode se perder (foco, suspensao): confere o botao.
             const Button button = buttonFor(kit::controls(), Action::Filter);
-            if (button == Button::None || !app.platform.physicalButtons()[(size_t)button]) { holdSince = 0; }
-            else {
-                held = std::min(1.0f, (float)(nowMs() - holdSince) / HOLD_MS);
-                if (held >= 1.0f) {
-                    holdSince = 0;
-                    execute();
-                }
-            }
+            const bool down = button != Button::None && app.platform.physicalButtons()[(size_t)button];
+            apply(state->flow.tick(down, now));
         }
         const theme::Metrics& m = kit::metrics();
         const float title = widgets::lineHeight(theme::Font::Title) + m.space[1];
@@ -111,12 +67,12 @@ public:
         const RecordingSummary& item = state->plan.item;
         const std::string what = describe();
 
-        switch (state->step) {
+        switch (state->flow.step) {
             case Step::Planning:
             case Step::Working: {
                 Rect inner = kit::modal(title + body);
                 line(inner, theme::Font::Title, theme::TEXT,
-                    state->step == Step::Working ? "Excluindo…" : "Conferindo a gravação…", title);
+                    state->flow.step == Step::Working ? "Excluindo…" : "Conferindo a gravação…", title);
                 line(inner, theme::Font::Body, theme::TEXT_MUTED, what, body);
                 break;
             }
@@ -153,7 +109,7 @@ public:
                 line(inner, theme::Font::Title, theme::TEXT, "Não foi possível excluir", title);
                 line(inner, theme::Font::Body, theme::TEXT, what, body);
                 kit::paragraph(kit::takeTop(inner, text), theme::Font::Body, theme::TEXT_MUTED, state->result.message, 3);
-                if (state->retry) { choices(kit::takeBottom(inner, buttons), "Fechar", "Tentar de novo", false); }
+                if (state->flow.retry) { choices(kit::takeBottom(inner, buttons), "Fechar", "Tentar de novo", false); }
                 else {
                     Rect row = kit::takeBottom(inner, buttons);
                     kit::button({ row.x + row.w / 4, row.y, row.w / 2, row.h }, "Fechar", true);
@@ -164,7 +120,7 @@ public:
     }
 
     std::vector<Hint> hints() const override {
-        switch (state->step) {
+        switch (state->flow.step) {
             case Step::Confirm:
                 return { { Action::Left, "Escolher" }, { Action::Confirm, "Confirmar" }, { Action::Back, "Cancelar" } };
             case Step::Hold:
@@ -172,7 +128,7 @@ public:
             case Step::Working:
                 return {};
             case Step::Failed:
-                if (state->retry) {
+                if (state->flow.retry) {
                     return { { Action::Left, "Escolher" }, { Action::Confirm, "Confirmar" }, { Action::Back, "Fechar" } };
                 }
                 return { { Action::Confirm, "Fechar" } };
@@ -195,7 +151,7 @@ private:
     std::string facts() const {
         const RecordingSummary& item = state->plan.item;
         std::string out = item.durationS ? formatDuration(*item.durationS) : std::string("Duração não informada");
-        if (item.part > 1) { out += " \xC2\xB7 parte " + std::to_string(item.part); }
+        if (item.part > 1) { out += " \xC2\xB7 parte " + partLabel(item.part); }
         const Annotation* none = nullptr;
         const Opt<Annotation> notes = app.annotations.get(item.recordingId);
         const EffectiveStation station = effectiveStation(item, notes ? &*notes : none);
@@ -205,9 +161,9 @@ private:
 
     void choices(const Rect& row, const std::string& cancel, const std::string& confirm, bool danger) {
         const float gap = kit::metrics().gap, w = (row.w - gap) / 2;
-        kit::button({ row.x, row.y, w, row.h }, cancel, !state->confirmSelected);
+        kit::button({ row.x, row.y, w, row.h }, cancel, !state->flow.confirmSelected);
         const Rect right{ row.x + w + gap, row.y, w, row.h };
-        kit::button(right, confirm, state->confirmSelected, danger && state->confirmSelected);
+        kit::button(right, confirm, state->flow.confirmSelected, danger && state->flow.confirmSelected);
     }
 
     void holdInstruction(const Rect& row) {
@@ -225,14 +181,22 @@ private:
 
     bool isPlaying() const {
         const PlayerStatus status = app.player.status();
-        return status.state != PlayState::Stopped && !state->plan.item.recordingId.empty()
-            && status.recordingId == state->plan.item.recordingId;
+        return status.state != PlayState::Stopped
+            && status.key == state->plan.item.metadataFile;
+    }
+
+    void apply(DeleteFlow::Effect effect) {
+        switch (effect) {
+            case DeleteFlow::Effect::Close: app.closeOverlay(); break;
+            case DeleteFlow::Effect::Execute: execute(); break;
+            case DeleteFlow::Effect::Retry: plan(true); break;
+            case DeleteFlow::Effect::None: break;
+        }
     }
 
     void plan(bool recover) {
         const RecordingSummary* item = kit::findItem(app.view, file);
-        state->step = Step::Planning;
-        state->confirmSelected = false;
+        state->flow.planning();
         if (!item) {
             fail("A gravação não está mais na pasta.", false);
             return;
@@ -243,33 +207,26 @@ private:
         AppContext* context = &app;
         std::shared_ptr<State> shared = state;
         kit::postUrgent(app, "delete-plan", false,
-            [context, shared, copy, folder, recover, active](const std::atomic<bool>&) {
+            [context, shared, copy, folder, recover, active](const std::atomic<bool>& cancel) {
                 if (recover) { (void)context->deletion.recover(folder, active); }
-                const DeletePlan plan = context->deletion.plan(folder, copy);
+                const DeletePlan plan = context->deletion.plan(folder, copy, &cancel);
                 shared->plan = plan; // lido pela UI so depois, em done
             },
             [context, shared] {
                 if (!shared->open) { return; }
-                if (shared->plan.allowed()) { shared->step = Step::Confirm; }
-                else {
-                    shared->step = Step::Failed;
-                    shared->retry = false;
-                    shared->result.message = shared->plan.blockMessage;
-                }
+                shared->flow.planned(shared->plan.allowed());
+                if (!shared->plan.allowed()) { shared->result.message = shared->plan.blockMessage; }
                 context->requestRedraw();
             });
     }
 
     void fail(const std::string& message, bool retry) {
-        state->step = Step::Failed;
-        state->retry = retry;
-        state->confirmSelected = false;
+        state->flow.fail(retry);
         state->result.message = message;
     }
 
     void execute() {
         if (isPlaying()) { app.player.stop(); }
-        state->step = Step::Working;
         app.requestRedraw();
 
         app.waveformJobs.cancel(WAVE_JOB);
@@ -299,12 +256,7 @@ private:
                         kit::forgetItem(name);
                         return;
                     }
-                    shared->step = Step::Failed;
-                    shared->confirmSelected = false;
-                    shared->retry = result->outcome != DeleteOutcome::Blocked;
-                    if (result->outcome == DeleteOutcome::Blocked) {
-                        shared->result.message = "A gravação mudou e não foi excluída. " + result->message;
-                    }
+                    shared->flow.fail(result->outcome != DeleteOutcome::Blocked);
                     context->requestRedraw();
                 });
         });
@@ -313,7 +265,6 @@ private:
     AppContext& app;
     const std::string file;
     std::shared_ptr<State> state;
-    int64_t holdSince = 0;
 };
 
 }

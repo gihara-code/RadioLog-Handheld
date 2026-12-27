@@ -461,14 +461,14 @@ private:
             return;
         }
         std::stable_sort(parts.begin(), parts.end(),
-            [](const RecordingSummary* a, const RecordingSummary* b) { return a->part < b->part; });
+            [](const RecordingSummary* a, const RecordingSummary* b) { return partOrder(a->part) < partOrder(b->part); });
         for (const RecordingSummary* part : parts) {
             if (inner.h < m.rowMenu) { break; }
             const Rect row = kit::takeTop(inner, m.rowMenu);
             kit::takeTop(inner, m.space[0]);
             widgets::row(row, part == &item, false);
             const Rect text = kit::inset(row, m.space[2], 0);
-            widgets::text(text, theme::Font::Meta, theme::TEXT, "Parte " + std::to_string(part->part));
+            widgets::text(text, theme::Font::Meta, theme::TEXT, "Parte " + partLabel(part->part));
             const Opt<Annotation> notes = app.annotations.get(part->recordingId);
             const std::string right = std::string(notes && !notes->empty() ? "anotada \xC2\xB7 " : "")
                 + (part->durationS ? formatDuration(*part->durationS) : std::string());

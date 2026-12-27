@@ -11,7 +11,7 @@
 namespace radiolog {
 
 struct PlayItem {
-    std::string recordingId;
+    std::string key;                // unica na lista; a UI usa o metadataFile
     std::string path;
     Opt<double> durationHintS;
 };
@@ -21,7 +21,7 @@ enum class PlayState { Stopped, Loading, Playing, Paused, Ended, Error };
 struct PlayerStatus {
     PlayState state = PlayState::Stopped;
     int index = -1;                 // item da lista em execucao
-    std::string recordingId;
+    std::string key;                // do item em execucao
     double positionS = 0.0;         // no arquivo, descontada a latencia
     Opt<double> durationS;          // do decodificador, nao do JSON
     double speed = 1.0;

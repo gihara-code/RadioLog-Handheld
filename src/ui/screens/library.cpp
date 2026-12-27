@@ -108,7 +108,7 @@ void recordingRow(AppContext& app, const Rect& rect, const RecordingSummary& ite
 
     const PlayerStatus status = app.player.status();
     float x = top.x;
-    if (status.state != PlayState::Stopped && !item.recordingId.empty() && status.recordingId == item.recordingId) {
+    if (status.state != PlayState::Stopped && status.key == item.metadataFile) {
         const float size = std::floor(m.font[(int)theme::Font::Meta] * 0.7f);
         const Rect icon{ x, top.y + (top.h - size) / 2, size, size };
         if (status.state == PlayState::Paused) { kit::pauseIcon(icon, theme::ACCENT); }

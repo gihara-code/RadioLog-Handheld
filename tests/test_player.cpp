@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "audio/decoder.h"
+#include "audio/play_item.h"
 #include "audio/player.h"
 
 #include <atomic>
@@ -156,7 +157,7 @@ TEST_CASE("tocar, posicao, pausa e fim")
     rig.load({ "audio/mono.wav" });
     REQUIRE(rig.state(PlayState::Playing));
     CHECK(rig.player.status().index == 0);
-    CHECK(rig.player.status().recordingId == "id:audio/mono.wav");
+    CHECK(rig.player.status().key == "id:audio/mono.wav");
     CHECK(rig.player.status().durationS.value() == doctest::Approx(3.0));
     CHECK(rig.until([&](const PlayerStatus&) { return rig.player.bufferHealthy(); }));
 
@@ -410,4 +411,17 @@ TEST_CASE("comandos em rajada e destruicao durante a reproducao")
             rig.player.previous();
         rig.pump(960);
     }
+}
+
+TEST_CASE("R1-16: copias com o mesmo recording_id tem chaves diferentes")
+{
+    RecordingSummary a;
+    a.recordingId = "mesmo";
+    a.metadataFile = "a.json";
+    a.audioFile = "a.wav";
+    RecordingSummary b = a;
+    b.metadataFile = "b.json";
+    b.audioFile = "b.wav";
+    CHECK(playItem(a, "/x").key != playItem(b, "/x").key);
+    CHECK(playItem(b, "/x").path == "/x/b.wav");
 }

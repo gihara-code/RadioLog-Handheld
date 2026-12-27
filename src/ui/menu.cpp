@@ -68,20 +68,22 @@ std::vector<HelpLine> helpFor(ScreenId screen) {
     return lines;
 }
 
-void startExport(AppContext& app, std::vector<size_t> items) {
+void startExport(AppContext& app, std::vector<size_t> items, bool includeDeleted) {
     struct Job {
         CatalogPtr view;
         std::vector<size_t> items;
         CsvResult result;
+        bool includeDeleted = false;
     };
     auto job = std::make_shared<Job>();
     job->view = app.view;
     job->items = std::move(items);
+    job->includeDeleted = includeDeleted;
     app.toast("Exportando…", false);
     AppContext* context = &app;
     kit::postUrgent(app, "csv", false,
         [context, job](const std::atomic<bool>& cancel) {
-            job->result = exportCsv(*job->view, context->catalog, context->annotations, job->items, cancel, {});
+            job->result = exportCsv(*job->view, context->catalog, context->annotations, job->items, cancel, {}, job->includeDeleted);
         },
         [context, job] {
             const CsvResult& result = job->result;
@@ -270,11 +272,11 @@ private:
         };
         switch (command) {
             case Command::NowPlaying: {
-                const std::string id = app.player.status().recordingId;
+                const std::string key = app.player.status().key;
                 route = {};
                 if (app.view) {
                     for (const RecordingSummary& other : app.view->items) {
-                        if (other.recordingId == id) {
+                        if (other.metadataFile == key) {
                             route.metadataFile = other.metadataFile;
                             route.sessionId = other.sessionId;
                             break;
@@ -304,12 +306,12 @@ private:
                 all.descending = app.query.descending;
                 std::vector<size_t> items = runQuery(*app.view, app.annotations, all);
                 app.closeOverlay();
-                startExport(app, std::move(items));
+                startExport(app, std::move(items), true);    // "Todas": tambem as excluidas
                 break;
             }
             case Command::ExportFiltered:
                 app.closeOverlay();
-                startExport(app, app.results);
+                startExport(app, app.results, false);
                 break;
             case Command::Refresh:
                 app.closeOverlay();
