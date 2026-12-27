@@ -422,8 +422,7 @@ private:
         widgets::text(kit::takeTop(area, header), theme::Font::Meta, focused ? theme::ACCENT : theme::TEXT_MUTED, title);
 
         const float step = m.rowList;
-        const float footnote = widgets::lineHeight(theme::Font::Meta);
-        partsVisible = std::max<size_t>(1, (size_t)((area.h - footnote) / step));
+        partsVisible = std::max<size_t>(1, (size_t)(area.h / step));
         parts.clamp(rows.size(), partsVisible);
         const RecordingSummary* marked = focusedPart();
         const float width = area.w - (rows.size() > partsVisible ? m.scrollbar + m.space[0] : 0);
@@ -438,12 +437,6 @@ private:
                 widgets::Align::Center);
         }
         widgets::scrollbar({ area.x, area.y, area.w, partsVisible * step }, parts.first, partsVisible, rows.size());
-        const float used = std::min(rows.size(), partsVisible) * step;
-        // Partes finais apagadas nao sao detectaveis: nao afirmar sessao completa.
-        if (used + footnote <= area.h && !session->sessionId.empty()) {
-            widgets::text({ area.x, area.y + used + m.space[0], area.w, footnote }, theme::Font::Meta,
-                theme::TEXT_MUTED, "Total de partes da sessão: não informado");
-        }
     }
 
     static void dashed(const Rect& r) {
