@@ -60,7 +60,7 @@ São salvas na hora, sem botão Salvar, e ficam separadas dos arquivos do SDR++.
 
 ## Exportar CSV
 
-Menu > **Exportar CSV**. Sem filtros ativos, exporta direto. O arquivo (UTF-8, separado por vírgula, decimais com ponto) é gravado na pasta das gravações. **Todas** inclui também, no fim, as anotações de gravações já excluídas (coluna `deleted_utc`). No Excel em português, importe o arquivo escolhendo UTF-8 e vírgula. Se as gravações tiverem coordenadas, o app avisa antes de exportar.
+Menu > **Exportar CSV**. Sem filtros ativos, exporta sem perguntar o conjunto. O arquivo (UTF-8, separado por vírgula, decimais com ponto) é gravado na pasta das gravações. **Todas** inclui também, no fim, as anotações de gravações já excluídas (coluna `deleted_utc`). No Excel em português, importe o arquivo escolhendo UTF-8 e vírgula. Se alguma gravação do conjunto tiver localização, o app pergunta antes de criar o arquivo: **Exportar sem coordenadas** (também deixa de fora o nome do local e a localidade) ou **Exportar com coordenadas**; `B` cancela.
 
 ## Excluir
 

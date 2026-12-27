@@ -5,7 +5,7 @@ O pacote `radiolog-<versão>-aarch64.tar.gz` não instala nada no sistema: usa o
 ```text
 radiolog-<versão>-aarch64/
   RadioLog.sh        entrada do menu Ports
-  radiolog/          programa, fonte, licenças, install.sh, update.sh, uninstall.sh
+  radiolog/          programa, fonte de letra, licenças, código-fonte (source/), install.sh, update.sh, uninstall.sh
 ```
 
 ## Copiando para o cartão

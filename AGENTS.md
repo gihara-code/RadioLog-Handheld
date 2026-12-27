@@ -17,7 +17,7 @@ Leia só o que o seu pacote precisa.
 
 ## Regras
 
-1. Edite apenas os arquivos do seu pacote (`docs/architecture.md`, seção 13). Header público muda só pelo orquestrador.
+1. Edite apenas os arquivos do seu pacote (`docs/architecture.md`, seção 14). Header público muda só pelo orquestrador.
 2. `src/core`, `src/audio` e `src/platform/input*` não incluem SDL nem ImGui.
 3. O repositório do SDR++ Handheld e as gravações reais são somente leitura. Teste destrutivo só em cópia ou pasta temporária.
 4. Nunca reescreva os JSON do SDR++. `recordings.jsonl` só muda por `core/library_index.h`.

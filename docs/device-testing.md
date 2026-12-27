@@ -112,7 +112,7 @@ O estado é o campo `state` (não `status`). `receiver_hardware.dongle.serial` e
 
 ### Sysroot do projeto (criado e verificado)
 
-Debian 10 arm64 em `/opt/radiolog/sysroot-buster` (363 MB), isolado de `/opt/x55`:
+Debian 10 arm64 em `/opt/radiolog/sysroot-buster`, isolado de `/opt/x55`. A receita reproduzível é `tools/make-sysroot.sh` (ver [build.md](build.md)). O sysroot original foi criado por:
 
 ```sh
 mmdebstrap --variant=extract --architectures=arm64 \
@@ -120,7 +120,7 @@ mmdebstrap --variant=extract --architectures=arm64 \
   --keyring=/usr/share/keyrings/debian-archive-removed-keys.gpg \
   --include=libc6-dev,libgcc-8-dev,libstdc++-8-dev,linux-libc-dev,libsdl2-dev,libsdl2-ttf-dev,libsqlite3-dev \
   buster /opt/radiolog/sysroot-buster "deb http://archive.debian.org/debian buster main"
-# depois: corrigir symlinks absolutos com tools/cross-build/fixlinks.py do repo de referência
+# depois: corrigir symlinks absolutos (hoje: tools/fixlinks.py)
 ```
 
 Versões no sysroot: glibc 2.28, SDL2 2.0.9, SDL2_ttf 2.0.15, sqlite 3.27.2.

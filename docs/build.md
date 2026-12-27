@@ -6,9 +6,19 @@ O build é feito em Linux ou WSL (testado com Ubuntu, clang/lld e cmake com Ninj
 
 - `cmake`, `ninja-build`, `clang`, `lld`, `llvm`, `python3`
 - para o app no PC e as capturas: `libsdl2-dev`, `libgles-dev`
-- para o aarch64: sysroot Debian 10 em `/opt/radiolog/sysroot-buster` (receita em [device-testing.md](device-testing.md); outro caminho com `RADIOLOG_SYSROOT`)
+- para o aarch64: sysroot Debian 10 em `/opt/radiolog/sysroot-buster` (criado por `tools/make-sysroot.sh`, abaixo; outro caminho com `RADIOLOG_SYSROOT`)
 
 O código de terceiros está em `third_party/`; nada é baixado durante o build.
+
+## Sysroot
+
+```sh
+sudo apt install mmdebstrap debian-archive-keyring python3 uidmap
+sudo install -d -o "$USER" /opt/radiolog/sysroot-buster
+tools/make-sysroot.sh            # ou: tools/make-sysroot.sh PASTA
+```
+
+Baixa o Debian 10 arm64 de `archive.debian.org` (assinatura conferida), corrige os links absolutos com `tools/fixlinks.py` e recusa uma pasta que já tenha conteúdo. O pacote também traz o fonte em `radiolog/source/`; ele compila com os mesmos comandos, sem git.
 
 ## Scripts
 

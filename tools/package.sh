@@ -42,13 +42,40 @@ Codigo de terceiros no binario e suas licencas: VERSIONS.md e os arquivos desta 
 libstdc++ e libgcc (GCC 8) sao ligadas estaticamente: GPL-3.0 com a
 GCC Runtime Library Exception 3.1.
 SDL2, OpenGL ES e glibc sao os do sistema e nao acompanham o pacote.
+
+Codigo-fonte correspondente a este binario (GPL-3.0, secao 6):
+  radiolog/source/radiolog-VERSAO-src.tar.gz, dentro deste pacote e da
+  pasta instalada no aparelho. Compilacao: docs/build.md do arquivo.
+O projeto ainda nao foi publicado: nao ha endereco na internet. Quem
+repassar o binario deve repassar tambem este pacote com o fonte.
 NOTICE
+
+epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}
+
+# Fonte correspondente: os arquivos rastreados, como estao na arvore compilada
+# (sem as capturas, que nao entram no build).
+source_list() {
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        git ls-files -z -- . ':!docs/screenshots'
+    else
+        find . -type f ! -path './build*' ! -path './dist/*' ! -path './out/*' \
+            ! -path './docs/screenshots/*' ! -path '*/__pycache__/*' -printf '%P\0'
+    fi
+}
+commit=$(git rev-parse HEAD 2>/dev/null || echo "desconhecido (compilado sem git)")
+[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] || commit="$commit (com alteracoes locais)"
+mkdir -p "$stage/radiolog/source"
+source_list | LC_ALL=C sort -z |
+    tar --null --files-from=- --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$epoch" \
+        --mode='u+rwX,go+rX,go-w' --transform="s,^,radiolog-$version/," -cf - |
+    gzip -n9 >"$stage/radiolog/source/radiolog-$version-src.tar.gz"
+sed -i "s/VERSAO/$version/" "$licenses/NOTICE.txt"
+echo "Commit: $commit" >>"$licenses/NOTICE.txt"
 
 # Caminhos sem espacos dentro de radiolog/; RadioLog.sh tambem.
 (cd "$stage" && find RadioLog.sh radiolog -type f ! -name SHA256SUMS | LC_ALL=C sort |
     xargs sha256sum >radiolog/SHA256SUMS)
 
-epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}
 tar -C dist --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" \
     --mode='u+rwX,go+rX,go-w' -cf - "$name" | gzip -n9 >"dist/$name.tar.gz"
 (cd dist && sha256sum "$name.tar.gz" >"$name.tar.gz.sha256")
