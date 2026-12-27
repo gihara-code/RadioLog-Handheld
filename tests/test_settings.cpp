@@ -78,3 +78,19 @@ TEST_CASE("disco cheio nao estraga os ajustes anteriores") {
     }
     CHECK(wp2::snapshot(dir.path) == std::map<std::string, std::string> { { "settings.json", before } });
 }
+
+TEST_CASE("pasta automatica: migracao da 0.1.0 e ida e volta") {
+    wp2::TempDir dir;
+    SettingsStore store(dir.path);
+    Settings s;
+    wp2::write(dir.file("settings.json"), R"({"recordings_folder":"/storage/roms/sdrpp-recordings"})");
+    CHECK(store.load(s).ok);
+    CHECK(s.folderAuto);
+    wp2::write(dir.file("settings.json"), R"({"recordings_folder":"/escolhida"})");
+    CHECK(store.load(s).ok);
+    CHECK_FALSE(s.folderAuto);
+    s.folderAuto = true;
+    CHECK(store.save(s).ok);
+    CHECK(store.load(s).ok);
+    CHECK(s.folderAuto);
+}

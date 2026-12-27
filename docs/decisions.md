@@ -111,3 +111,6 @@ O Player identifica cada item pelo `metadataFile`: `recording_id` falta nos ileg
 
 ## Saída de áudio fechada quando parada
 Pausado ou no fim, o `Player` fecha o dispositivo após 2 s e reabre ao tocar. Aberto e em pausa, o SDL seguia puxando silêncio (4,8 % de um núcleo no RG35XX H; 0,1 % depois).
+
+## Pasta automática (0.1.1)
+Na partida, `core/sdrpp_folder` lê `handheldRecording.directory` de `ports/sdrpp*/conf/config.json`, sem escrever. Com várias instalações vale o `config.json` mais recente; sem a chave, o padrão do SDR++. A escolha à mão (`folder_auto: false`) desliga a detecção. Ajustes da 0.1.0 com pasta diferente do padrão contam como escolha à mão. Uma pasta por vez.

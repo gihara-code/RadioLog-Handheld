@@ -2,6 +2,7 @@
 #include "ui/app.h"
 
 #include "core/folder_watch.h"
+#include "core/sdrpp_folder.h"
 #include "core/format.h"
 #include "core/seek_limit.h"
 #include "ui/fonts_imgui.h"
@@ -783,8 +784,11 @@ int App::run(const AppOptions& options) {
     settingsStore = std::make_unique<SettingsStore>(paths.dataDir);
     const Status loaded = settingsStore->load(settings);
     if (!loaded) { std::fprintf(stderr, "ajustes: %s\n", loaded.message.c_str()); }
-    storedFolder = settings.recordingsFolder;
     folderOverride = options.recordingsFolder;
+    if (settings.folderAuto && folderOverride.empty()) {
+        settings.recordingsFolder = detectSdrppFolder(sdrppPortsDir(), Settings().recordingsFolder);
+    }
+    storedFolder = settings.recordingsFolder;
     if (!folderOverride.empty()) { settings.recordingsFolder = folderOverride; }
 
     platform = createSdlPlatform();

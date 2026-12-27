@@ -11,6 +11,7 @@ enum class UiProfile { Auto, Compact, Wide, FullHd };
 
 struct Settings {
     std::string recordingsFolder = "/storage/roms/sdrpp-recordings";
+    bool folderAuto = true;         // segue a pasta do SDR++ (core/sdrpp_folder.h)
     UiProfile uiProfile = UiProfile::Auto;
     bool reduceMotion = false;
     bool groupBySession = false;

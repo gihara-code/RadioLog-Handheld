@@ -1,4 +1,5 @@
 #include "core/fs_util.h"
+#include "core/sdrpp_folder.h"
 #include "ui/kit.h"
 #include "ui/screens/settings_parts.h"
 
@@ -17,6 +18,7 @@ struct Listing {
     bool ok = false;
     std::vector<std::string> folders;
     int recordings = 0;             // arquivos .json
+    std::string detected;           // pasta segundo o SDR++
 };
 
 std::string parentOf(const std::string& path) {
@@ -67,7 +69,8 @@ public:
         if (list.handle(event, entries.size(), visible)) { return true; }
         if (event.phase != Phase::Press || event.modified) { return event.action != Action::Menu; }
         if (event.action == Action::Confirm && list.selected < entries.size()) {
-            open(entries[list.selected] == ".." ? parentOf(path) : joinPath(path, entries[list.selected]));
+            if (entries[list.selected].empty()) { chooseAuto(); }
+            else { open(entries[list.selected] == ".." ? parentOf(path) : joinPath(path, entries[list.selected])); }
             return true;
         }
         if (event.action == Action::Filter && listing->done && listing->ok) {
@@ -102,7 +105,7 @@ public:
         const float width = inner.w - (entries.size() > visible ? m.scrollbar + m.space[1] : 0);
         for (size_t i = list.first; i < entries.size() && i < list.first + visible; i++) {
             widgets::menuRow({ inner.x, inner.y + (i - list.first) * step, width, m.rowMenu },
-                entries[i] == ".." ? ".. (subir)" : entries[i], "", i == list.selected, false, true);
+                entries[i].empty() ? "Automática (SDR++)" : entries[i] == ".." ? ".. (subir)" : entries[i], "", i == list.selected, false, true);
         }
         widgets::scrollbar(inner, list.first, visible, entries.size());
         if (asking) {
@@ -123,13 +126,16 @@ public:
         if (asking) {
             return { { Action::Left, "Escolher" }, { Action::Confirm, "Confirmar" }, { Action::Back, "Cancelar" } };
         }
-        return { { Action::Confirm, "Abrir" }, { Action::Filter, "Usar esta" }, { Action::Back, "Voltar" } };
+        const std::vector<std::string> entries = rows();
+        const bool onAuto = list.selected < entries.size() && entries[list.selected].empty();
+        return { { Action::Confirm, onAuto ? "Escolher" : "Abrir" }, { Action::Filter, "Usar esta" }, { Action::Back, "Voltar" } };
     }
 
 private:
     std::vector<std::string> rows() const {
         std::vector<std::string> out;
         if (path != "/") { out.push_back(".."); }
+        out.push_back("");             // linha "Automatica"
         if (listing->done) { out.insert(out.end(), listing->folders.begin(), listing->folders.end()); }
         return out;
     }
@@ -152,6 +158,7 @@ private:
                     if (it->path().extension() == ".json") { result->recordings++; }
                 }
                 if (result->ok) { result->folders = listDirectories(target); }
+                result->detected = detectSdrppFolder(sdrppPortsDir(), Settings().recordingsFolder);
                 result->done = true;
             },
             [context, holder, result] {
@@ -160,7 +167,17 @@ private:
             });
     }
 
+    void chooseAuto() {
+        if (!listing->done) { return; }
+        app.settings.folderAuto = true;
+        app.settings.recordingsFolder = listing->detected;
+        app.saveSettings();
+        app.closeOverlay();
+        app.toast("Pasta automática do SDR++", Tone::Ok);
+    }
+
     void choose() {
+        app.settings.folderAuto = false;
         app.settings.recordingsFolder = path;
         app.saveSettings();
         app.closeOverlay();

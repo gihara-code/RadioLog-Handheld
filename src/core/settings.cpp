@@ -55,6 +55,8 @@ Status SettingsStore::load(Settings& out) {
     const Settings defaults;
     std::string folder = readString(document, "recordings_folder");
     if (!folder.empty() && folder[0] == '/' && folder.find('\0') == std::string::npos) { out.recordingsFolder = folder; }
+    // Ajustes da 0.1.0 nao tem a chave: pasta diferente do padrao foi escolha a mao.
+    out.folderAuto = readBool(document, "folder_auto", out.recordingsFolder == defaults.recordingsFolder);
     out.uiProfile = (UiProfile)indexOf(PROFILES, readString(document, "ui_profile"), (int)defaults.uiProfile);
     out.reduceMotion = readBool(document, "reduce_motion", defaults.reduceMotion);
     out.groupBySession = readBool(document, "group_by_session", defaults.groupBySession);
@@ -87,6 +89,7 @@ Status SettingsStore::save(const Settings& settings) {
         }
     }
     document["recordings_folder"] = settings.recordingsFolder;
+    document["folder_auto"] = settings.folderAuto;
     document["ui_profile"] = PROFILES[(int)settings.uiProfile];
     document["reduce_motion"] = settings.reduceMotion;
     document["group_by_session"] = settings.groupBySession;

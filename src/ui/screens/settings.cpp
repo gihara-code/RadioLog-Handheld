@@ -350,7 +350,7 @@ private:
     std::string value(int row) const {
         const Settings& s = app.settings;
         switch (row) {
-            case Folder: return s.recordingsFolder;
+            case Folder: return (s.folderAuto ? "Auto: " : "") + s.recordingsFolder;
             case Size: return profileName(s.uiProfile);
             case Controls: return controlsName();
             case Step: return s.seekStepS >= 60 ? std::to_string(s.seekStepS / 60) + " min"

@@ -97,7 +97,8 @@ O driver de vídeo vem do ambiente (Wayland no ROCKNIX). A janela pode nascer 1x
 | Programa | `/storage/roms/ports/radiolog/` e `/storage/roms/ports/RadioLog.sh` | |
 | Dados | `/storage/.config/radiolog/` (`annotations.jsonl`, `settings.json`, `delete-journal.json`) | `RADIOLOG_DATA_DIR` |
 | Cache | `/storage/.cache/radiolog/` (pode ser apagado) | `RADIOLOG_CACHE_DIR` |
-| Gravações | `/storage/roms/sdrpp-recordings` | `RADIOLOG_RECORDINGS_DIR` |
+| Gravações | a do SDR++ Handheld; sem ela, `/storage/roms/sdrpp-recordings` | `RADIOLOG_RECORDINGS_DIR` |
+| Instalações do SDR++ (só leitura) | `/storage/roms/ports/sdrpp*/conf/config.json` | `RADIOLOG_PORTS_DIR` |
 
 Fora do ROCKNIX (sem `/storage`): `$XDG_CONFIG_HOME` e `$XDG_CACHE_HOME`. Atualizar substitui só a pasta do programa.
 

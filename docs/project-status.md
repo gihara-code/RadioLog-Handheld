@@ -1,5 +1,8 @@
 # Estado do projeto
 
+## Versão 0.1.1 (2026-12-27)
+Detecção automática da pasta de gravações do SDR++. Host 22/22, ASan+UBSan 22/22, cross aarch64 aprovado. **Não instalada nem testada em aparelho.**
+
 ## Versão 0.1.0 (2026-12-26)
 Entregue. Relatório: [RELEASE-v0.1.0.md](RELEASE-v0.1.0.md).
 

@@ -5,7 +5,7 @@ Tudo é feito pelos botões. O rodapé de cada tela mostra o que cada botão faz
 ## Primeiros passos
 
 1. Grave no SDR++ Handheld.
-2. Abra **RadioLog** no menu Ports. A lista mostra as gravações de `/storage/roms/sdrpp-recordings`; outra pasta pode ser escolhida em Configurações.
+2. Abra **RadioLog** no menu Ports. A lista mostra as gravações da pasta configurada no SDR++ Handheld (sem configuração, `/storage/roms/sdrpp-recordings`). Em **Configurações > Pasta das gravações** dá para escolher outra pasta com `X` (**Usar esta**) ou voltar à opção **Automática (SDR++)**.
 3. `A` toca, `Y` anota, direita abre os detalhes, `START` abre o menu.
 
 ## Botões gerais

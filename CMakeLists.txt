@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(radiolog VERSION 0.1.0 LANGUAGES C CXX)
+project(radiolog VERSION 0.1.1 LANGUAGES C CXX)
 
 option(RADIOLOG_BUILD_APP "App com SDL2, OpenGL ES e ImGui" ON)
 option(RADIOLOG_BUILD_TESTS "Testes no PC" ON)
