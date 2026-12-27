@@ -82,10 +82,13 @@ float drawSized(const Rect& rect, float size, uint32_t color, const std::string&
     return width;
 }
 
+// extra (Hz) e unidade em corpo menor, na mesma linha de base.
 struct FrequencyParts {
     std::string value, extra, unit;
-    float size = 0, width = 0;
+    float size = 0, small = 0, width = 0;
 };
+
+constexpr float BASELINE = 0.79f;   // da fonte: topo ate a linha de base
 
 FrequencyParts frequencyParts(Opt<double> hz, bool hero, float maxWidth) {
     FrequencyParts p;
@@ -99,12 +102,15 @@ FrequencyParts frequencyParts(Opt<double> hz, bool hero, float maxWidth) {
     else {
         p.value = "\xE2\x80\x94";
     }
-    const std::string all = p.value + p.extra + p.unit;
-    p.width = measure(p.size, all);
+    p.small = hero ? std::floor(p.size * 0.6f + 0.5f) : (kit::profile() == UiProfile::FullHd ? 26.0f : 18.0f);
+    const auto total = [&] { return measure(p.size, p.value) + measure(p.small, p.extra + p.unit); };
+    p.width = total();
     if (maxWidth > 0 && p.width > maxWidth) {
         // Encolhe ate 60 % para caber.
-        p.size = std::floor(std::max(p.size * 0.6f, p.size * maxWidth / p.width));
-        p.width = measure(p.size, all);
+        const float scale = std::max(0.6f, maxWidth / p.width);
+        p.size = std::floor(p.size * scale);
+        p.small = std::floor(p.small * scale);
+        p.width = total();
     }
     return p;
 }
@@ -506,8 +512,9 @@ void frequency(const Rect& rect, Opt<double> hz, bool hero, widgets::Align align
     const uint32_t colors[3] = { hz ? theme::TEXT : theme::TEXT_MUTED, theme::TEXT_MUTED, theme::ACCENT };
     for (int i = 0; i < 3; i++) {
         if (parts[i]->empty()) { continue; }
-        put(x, y, p.size, colors[i], *parts[i]);
-        x += measure(p.size, *parts[i]);
+        const float size = i ? p.small : p.size;
+        put(x, y + std::floor((p.size - size) * BASELINE), size, colors[i], *parts[i]);
+        x += measure(size, *parts[i]);
     }
 }
 

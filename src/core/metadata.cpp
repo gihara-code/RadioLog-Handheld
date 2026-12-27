@@ -84,7 +84,7 @@ namespace {
         return (int64_t)*value;
     }
 
-    enum class Kind { Text, Number, Frequency, Kilo, Flag, Duration, Bytes, Utc, List, Reason, State, Band };
+    enum class Kind { Text, Number, Frequency, Kilo, Flag, Duration, Bytes, Utc, List, Reason, State, Band, Offset };
 
     struct FieldSpec {
         DetailSection section;
@@ -106,7 +106,7 @@ namespace {
         { S::Recording, "time.start_local", "Início", Kind::Utc, 0, "" },
         { S::Recording, "time.start_utc", "Início (UTC)", Kind::Utc, 0, "" },
         { S::Recording, "time.end_utc", "Fim (UTC)", Kind::Utc, 0, "" },
-        { S::Recording, "time.utc_offset_minutes", "Fuso (minutos)", Kind::Number, 0, "min" },
+        { S::Recording, "time.utc_offset_minutes", "Fuso", Kind::Offset, 0, "" },
         { S::Recording, "time.duration_s", "Duração", Kind::Duration, 0, "" },
         { S::Recording, "audio_file", "Arquivo de áudio", Kind::Text, 0, "" },
         { S::Recording, "metadata_file", "Arquivo de metadados", Kind::Text, 0, "" },
@@ -326,6 +326,12 @@ namespace {
         }
 
         switch (spec.kind) {
+        case Kind::Offset:
+            // Na tela "UTC-3"; o CSV continua em minutos.
+            if (!node->is_number_integer() || node->get<double>() < -1440 || node->get<double>() > 1440) { return; }
+            out.raw = node->dump();
+            out.value = offsetText((int)node->get<int64_t>());
+            return;
         case Kind::Flag:
             if (!node->is_boolean()) { return; }
             out.raw = node->dump();

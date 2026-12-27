@@ -106,7 +106,7 @@ void recordingRow(AppContext& app, const Rect& rect, const RecordingSummary& ite
     const theme::Metrics& m = kit::metrics();
     const UiProfile profile = kit::profile();
     const bool wide = profile == UiProfile::Wide, full = profile == UiProfile::FullHd;
-    const float freqColumn = full ? 300 : wide ? 212 : 180;
+    const float freqColumn = full ? 250 : wide ? 184 : 156;
     const float modeColumn = full ? 90 : wide ? 62 : 52;
     const float timeColumn = full ? 126 : wide ? 92 : 70;
     const float gap = m.space[1];
@@ -367,17 +367,11 @@ public:
         sync();
         const UiProfile profile = kit::profile();
         Rect listArea = kit::inset(area, m.margin, 0);
-        Rect detail{}, third{};
-        if (profile == UiProfile::Wide) {
-            const float width = std::floor(std::min(552.0f, area.w * 0.432f));
+        Rect detail{};
+        if (profile != UiProfile::Compact) {
+            const float width = profile == UiProfile::FullHd ? std::floor(area.w * 808 / 1920)
+                                                             : std::floor(std::min(552.0f, area.w * 0.432f));
             detail = { area.x + area.w - m.margin - width, area.y, width, area.h };
-            listArea.w = detail.x - m.gap - listArea.x;
-        }
-        else if (profile == UiProfile::FullHd) {
-            const float thirdWidth = std::floor(area.w * 444 / 1920);
-            const float width = std::floor(area.w * 500 / 1920);
-            third = { area.x + area.w - m.margin - thirdWidth, area.y, thirdWidth, area.h };
-            detail = { third.x - m.gap - width, area.y, width, area.h };
             listArea.w = detail.x - m.gap - listArea.x;
         }
         drawList(listArea, focused && (zone == 0 || profile == UiProfile::Compact));
@@ -390,28 +384,20 @@ public:
         detail.y += m.space[1];
         detail.h -= 2 * m.space[1];
         drawDetail(detail, *item, focused && zone == 1);
-        if (profile == UiProfile::FullHd) {
-            third.y += m.space[1];
-            third.h -= 2 * m.space[1];
-            drawThird(third, focused && zone == 2);
-        }
     }
 
     std::vector<Hint> hints() const override {
         const Blank state = blankState(app);
         if (state != Blank::None) { return blankHints(state); }
         if (zone == 1) {
+            const bool events = eventsBelow() && !pane.empty(Section::Events);
             std::vector<Hint> out;
-            out.push_back({ Action::Confirm,
-                section == Section::Events ? "Tocar daqui" : section == Section::Session ? "Ver parte" : "Abrir" });
-            out.push_back({ Action::Up, "Rolar" });
+            out.push_back({ Action::Confirm, events || section == Section::Events ? "Tocar daqui"
+                : section == Section::Session ? "Ver parte" : "Abrir" });
+            out.push_back({ Action::Up, events ? "Evento" : "Rolar" });
             out.push_back({ Action::SectionPrevious, "Seção" });
-            if (kit::profile() == UiProfile::FullHd) { out.push_back({ Action::Right, "Eventos" }); }
             out.push_back({ Action::Back, "Lista" });
             return out;
-        }
-        if (zone == 2) {
-            return { { Action::Confirm, "Tocar daqui" }, { Action::Up, "Evento" }, { Action::Back, "Voltar" } };
         }
         std::vector<Hint> out;
         const RecordingSummary* item = current();
@@ -487,26 +473,25 @@ private:
         remember();
     }
 
+    // Full HD: o resumo deixa lugar para os eventos logo abaixo.
+    bool eventsBelow() const { return kit::profile() == UiProfile::FullHd && section == Section::Summary; }
+
     bool handlePane(const ActionEvent& event) {
         const bool press = event.phase == Phase::Press && !event.modified;
-        const Section shown = zone == 2 ? Section::Events : section;
-        DetailsView::Cursor& at = zone == 2 ? events : cursor;
+        const Section shown = eventsBelow() ? Section::Events : section;
+        DetailsView::Cursor& at = eventsBelow() ? events : cursor;
         if (pane.handle(event, shown, at)) { return true; }
         if (event.phase == Phase::Release || event.modified) { return false; }
         if (event.action == Action::SectionPrevious || event.action == Action::SectionNext) {
-            const int count = (int)Section::Count;
-            section = (Section)(((int)section + (event.action == Action::SectionNext ? 1 : count - 1)) % count);
+            section = pane.step(section, event.action == Action::SectionNext ? 1 : -1);
             cursor = {};
-            zone = 1;
             return true;
         }
         if (!press) { return false; }
         switch (event.action) {
             case Action::Left:
-            case Action::Back: zone--; return true;
-            case Action::Right:
-                if (zone == 1 && kit::profile() == UiProfile::FullHd) { zone = 2; }
-                return true;
+            case Action::Back: zone = 0; return true;
+            case Action::Right: return true;
             case Action::Confirm: {
                 std::string part;
                 if (pane.activate(shown, at, part)) {
@@ -565,15 +550,13 @@ private:
         widgets::panel(rect, "", focused);
         Rect inner = kit::inset(rect, m.gap, m.space[1]);
 
-        Rect hero = kit::takeTop(inner, full ? 110 : 76);
+        Rect hero = kit::takeTop(inner, full ? 96 : 68);
         std::string mode = item.mode.value_or("");
         const float modeWidth = widgets::textWidth(theme::Font::Title, mode);
-        // Sem largura para os dois, o modo desce para a linha de dados.
-        if (!mode.empty() && kit::frequencyWidth(item.frequencyHz, true) * 0.6f <= hero.w - modeWidth - m.gap) {
+        if (!mode.empty()) {
             widgets::text({ hero.x + hero.w - modeWidth, hero.y, modeWidth + 1, hero.h }, theme::Font::Title,
                 theme::TEXT_MUTED, mode);
             hero.w -= modeWidth + m.gap;
-            mode.clear();
         }
         kit::frequency(hero, item.frequencyHz, true, widgets::Align::Left);
 
@@ -581,46 +564,39 @@ private:
         if (!item.recordingId.empty()) { notes = app.annotations.get(item.recordingId); }
         const EffectiveStation station = effectiveStation(item, notes ? &*notes : nullptr);
         Rect line = kit::takeTop(inner, widgets::lineHeight(theme::Font::Title));
-        const float stars = notes && notes->rating ? starsWidth() : 0;
-        const float used = widgets::text({ line.x, line.y, line.w - stars - 4 * m.space[1], line.h },
-            theme::Font::Title, station.name.empty() ? theme::TEXT_MUTED : theme::TEXT,
+        const float used = widgets::text({ line.x, line.y, line.w - 4 * m.space[1], line.h }, theme::Font::Title,
+            station.name.empty() ? theme::TEXT_MUTED : theme::TEXT,
             station.name.empty() ? "Sem emissora" : station.name);
         if (station.origin == StationOrigin::User) { kit::userDot(line.x + used + m.space[1], line.y + line.h / 2); }
-        if (stars > 0) { widgets::stars({ line.x + line.w - stars, line.y, stars, line.h }, notes->rating); }
-        std::string meta = mode;
-        if (!item.startUtcMs) { meta += meta.empty() ? "Sem data" : " · Sem data"; }
-        else { meta += (meta.empty() ? "" : " · ") + whenText(item); }
-        if (item.durationS) { meta += (meta.empty() ? "" : " · ") + formatDuration(*item.durationS); }
-        if (item.audioBytes) {
-            // O tamanho so entra inteiro; ele tambem esta na secao Gravacao.
-            const std::string longer = meta + (meta.empty() ? "" : " · ") + formatBytes(*item.audioBytes);
-            if (widgets::textWidth(theme::Font::Meta, longer) <= inner.w) { meta = longer; }
+        // No resumo a data e a duracao ja estao abaixo.
+        if (section != Section::Summary) {
+            std::string meta = whenText(item).empty() ? "Sem data" : whenText(item);
+            if (item.durationS) { meta += " · " + formatDuration(*item.durationS); }
+            widgets::text(kit::takeTop(inner, widgets::lineHeight(theme::Font::Meta)), theme::Font::Meta,
+                theme::TEXT_MUTED, meta);
         }
-        widgets::text(kit::takeTop(inner, widgets::lineHeight(theme::Font::Meta)), theme::Font::Meta,
-            theme::TEXT_MUTED, meta);
         kit::takeTop(inner, m.space[1]);
         const float banner = pane.bannerHeight(inner.w);
         if (banner > 0) {
             pane.drawBanner(kit::takeTop(inner, banner));
             kit::takeTop(inner, m.space[1]);
         }
-        pane.drawWave(kit::takeTop(inner, full ? 110 : 72));
+        pane.drawWave(kit::takeTop(inner, full ? 92 : 64));
         kit::takeTop(inner, m.space[1]);
         pane.drawSwitcher(kit::takeTop(inner, m.rowMenu * 0.85f), section, focused);
         kit::takeTop(inner, m.space[0]);
-        pane.drawBody(inner, section, cursor, focused);
-    }
-
-    void drawThird(const Rect& rect, bool focused) {
-        const theme::Metrics& m = kit::metrics();
-        Rect lower = rect;
-        const Rect upper = kit::takeTop(lower, std::floor((rect.h - m.gap) * 0.6f));
-        kit::takeTop(lower, m.gap);
-        widgets::panel(upper, "Suas anotações", false);
-        DetailsView::Cursor still;
-        pane.drawBody(kit::panelContent(upper, "Suas anotações"), Section::Notes, still, false);
-        widgets::panel(lower, "Eventos", focused);
-        pane.drawBody(kit::panelContent(lower, "Eventos"), Section::Events, events, focused);
+        if (!eventsBelow()) {
+            pane.drawBody(inner, section, cursor, focused);
+            return;
+        }
+        // O resumo leva o que precisa; sobra ao menos um evento inteiro.
+        const float title = widgets::lineHeight(theme::Font::Meta) + m.space[1];
+        const float event = 2 * widgets::lineHeight(theme::Font::Meta) + 3 * m.space[0] + 2;
+        const float summary = std::min(pane.contentHeight(inner.w, section), inner.h - title - event);
+        pane.drawBody(kit::takeTop(inner, summary), section, cursor, false);
+        widgets::fill(kit::takeTop(inner, 1), theme::LINE);
+        widgets::text(kit::takeTop(inner, title), theme::Font::Meta, theme::TEXT_MUTED, "Eventos");
+        pane.drawBody(inner, Section::Events, events, focused);
     }
 
     AppContext& app;
@@ -628,10 +604,10 @@ private:
     size_t visible = 1;
     std::string focusFile;
     bool touched = false;
-    int zone = 0;                   // 0 lista, 1 detalhes, 2 eventos (Full HD)
+    int zone = 0;                   // 0 lista, 1 detalhes
     DetailsView pane;
     DetailsView::Cursor cursor, events;
-    Section section = Section::Recording;
+    Section section = Section::Summary;
 };
 
 }

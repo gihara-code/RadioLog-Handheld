@@ -294,7 +294,7 @@ private:
     void sessionRow(const Rect& rect, const Session& session, bool selected, bool focused) {
         const theme::Metrics& m = kit::metrics();
         const UiProfile profile = kit::profile();
-        const float freqColumn = profile == UiProfile::FullHd ? 300 : profile == UiProfile::Wide ? 212 : 180;
+        const float freqColumn = profile == UiProfile::FullHd ? 250 : profile == UiProfile::Wide ? 184 : 156;
         const float timeColumn = profile == UiProfile::FullHd ? 160 : profile == UiProfile::Wide ? 112 : 90;
         const float gap = m.space[1];
         const RecordingSummary& first = view->items[session.items.front()];

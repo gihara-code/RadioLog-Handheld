@@ -68,15 +68,15 @@ DetailSection coreSection(Section section) {
         case Section::Location: return DetailSection::Location;
         case Section::Events: return DetailSection::Events;
         case Section::Session: return DetailSection::Session;
-        default: return DetailSection::Recording;
+        default: return DetailSection::Recording;       // Arquivo
     }
 }
 
 }
 
 const char* sectionName(Section section) {
-    static const char* NAMES[] = { "Gravação", "Suas anotações", "Radiofrequência", "Sinal", "RDS", "Receptor SDR",
-        "Equipamento", "Antena", "Localização", "Eventos", "Sessão" };
+    static const char* NAMES[] = { "Resumo", "Suas anotações", "Radiofrequência", "Sinal", "RDS", "Receptor SDR",
+        "Equipamento", "Antena", "Localização", "Eventos", "Sessão", "Arquivo" };
     return NAMES[(int)section];
 }
 
@@ -88,9 +88,12 @@ struct DetailsView::Loaded {
 };
 
 struct DetailsView::Block {
-    enum class Kind { Pair, Text, Event, Part };
+    enum class Kind { Pair, Columns, Text, Event, Part };
     Kind kind = Kind::Text;
     std::string label, value;
+    std::string label2, value2;     // segunda coluna do resumo
+    uint32_t color2 = theme::TEXT;
+    bool user2 = false;
     uint32_t color = theme::TEXT;
     theme::Font font = theme::Font::Body;
     bool user = false;
@@ -181,13 +184,18 @@ std::string DetailsView::banner(uint32_t& color) const {
     return {};
 }
 
+theme::Font DetailsView::bannerFont() {
+    return kit::profile() == UiProfile::FullHd ? theme::Font::Body : theme::Font::Meta;
+}
+
 float DetailsView::bannerHeight(float width) const {
     uint32_t color = 0;
     const std::string text = banner(color);
     if (text.empty()) { return 0; }
     const theme::Metrics& m = kit::metrics();
-    const size_t lines = std::min<size_t>(2, kit::wrap(text, theme::Font::Meta, width - 2 * m.space[2]).size());
-    return lines * widgets::lineHeight(theme::Font::Meta) + m.space[1];
+    const theme::Font font = bannerFont();
+    const size_t lines = std::min<size_t>(3, kit::wrap(text, font, width - 2 * m.space[2]).size());
+    return lines * widgets::lineHeight(font) + m.space[1];
 }
 
 void DetailsView::drawBanner(const Rect& rect) const {
@@ -198,11 +206,58 @@ void DetailsView::drawBanner(const Rect& rect) const {
     widgets::fill(rect, theme::BG_ROW, m.radiusSm);
     widgets::fill({ rect.x, rect.y, m.focusBar, rect.h }, color);
     const Rect inner = kit::inset(rect, m.space[2], m.space[0]);
-    const std::vector<std::string> lines = kit::wrap(text, theme::Font::Meta, inner.w);
-    const float height = widgets::lineHeight(theme::Font::Meta);
-    for (size_t i = 0; i < lines.size() && i < 2; i++) {
-        widgets::text({ inner.x, inner.y + i * height, inner.w, height }, theme::Font::Meta, theme::TEXT, lines[i]);
+    const theme::Font font = bannerFont();
+    const std::vector<std::string> lines = kit::wrap(text, font, inner.w);
+    const float height = widgets::lineHeight(font);
+    for (size_t i = 0; i < lines.size() && i < 3; i++) {
+        widgets::text({ inner.x, inner.y + i * height, inner.w, height }, font, theme::TEXT, lines[i]);
     }
+}
+
+bool DetailsView::empty(Section section) const {
+    const RecordingSummary* current = item();
+    if (!current || section == Section::Summary || section == Section::File) { return false; }
+    if (section == Section::Notes) {
+        Opt<Annotation> a;
+        if (!current->recordingId.empty()) { a = app.annotations.get(current->recordingId); }
+        if (!a) { return true; }
+        const bool sinpo = std::any_of(a->sinpo.begin(), a->sinpo.end(), [](const Opt<int>& d) { return d.has_value(); });
+        return !a->station && !a->country && !a->language && !sinpo && !a->rating && a->tags.empty() && !a->comments;
+    }
+    if (section == Section::Session) {
+        if (current->part > 1) { return false; }
+        if (current->sessionId.empty()) { return true; }
+        return std::count_if(app.view->items.begin(), app.view->items.end(),
+                   [&](const RecordingSummary& other) { return other.sessionId == current->sessionId; }) < 2;
+    }
+    // Enquanto os dados nao chegam, nenhuma secao e dada como vazia.
+    if (!loaded || loaded->file != target || !loaded->status) { return false; }
+    if (section == Section::Events) { return loaded->details.events.empty(); }
+    const DetailSection wanted = coreSection(section);
+    for (const DetailField& field : loaded->details.fields) {
+        if (!field.value) { continue; }
+        if (section == Section::Rds ? field.key.compare(0, 12, "station.rds.") == 0 : field.section == wanted) {
+            return false;
+        }
+    }
+    return true;
+}
+
+Section DetailsView::step(Section section, int direction) const {
+    const int count = (int)Section::Count;
+    int at = (int)section;
+    for (int i = 0; i < count; i++) {
+        at = (at + (direction > 0 ? 1 : count - 1)) % count;
+        if (!empty((Section)at)) { break; }
+    }
+    return (Section)at;
+}
+
+float DetailsView::contentHeight(float width, Section section) const {
+    const theme::Metrics& m = kit::metrics();
+    float sum = 0;
+    for (const Block& block : build(section, width - m.scrollbar - m.space[1])) { sum += block.height; }
+    return sum;
 }
 
 void DetailsView::drawWave(const Rect& rect) const {
@@ -297,12 +352,102 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
 
     Opt<Annotation> notes;
     if (!current->recordingId.empty()) { notes = app.annotations.get(current->recordingId); }
-    auto optional = [&](const char* label, const Opt<std::string>& value) {
-        pair(label, value.value_or(TEXT_UNAVAILABLE), value ? theme::TEXT : theme::TEXT_MUTED, value.has_value());
-    };
+    if (section == Section::Summary) {
+        const Annotation a = notes.value_or(Annotation());
+        const bool ready = loaded && loaded->file == target;
+        struct Entry {
+            const char* label;
+            std::string value;
+            bool known, user;
+        };
+        std::vector<Entry> entries;
+        auto add = [&](const char* label, const std::string& value, bool user) {
+            entries.push_back({ label, value.empty() ? TEXT_UNAVAILABLE : value, !value.empty(), user && !value.empty() });
+        };
+        auto measured = [&](const char* key) -> std::string {
+            if (!ready) { return "…"; }
+            for (const DetailField& field : loaded->details.fields) {
+                if (field.key == key) { return field.value.value_or(""); }
+            }
+            return {};
+        };
+        add("Banda", bandLabel(current->band.value_or("")), false);
+        add("Início", whenText(*current), false);
+        add("Duração", current->durationS ? formatDuration(*current->durationS)
+                + (current->state == RecordingState::Active ? "+" : "") : std::string(), false);
+        add("SNR médio", measured("signal.snr_mean"), false);
+        add("SNR mínimo", measured("signal.snr_min"), false);
+        add("Avaliação", a.rating ? std::to_string(*a.rating) + " de 5" : std::string(), true);
+        std::string sinpo;
+        bool any = false;
+        for (const Opt<int>& digit : a.sinpo) {
+            sinpo += digit ? std::to_string(*digit) : "–";
+            any = any || digit.has_value();
+        }
+        add("SINPO", any ? sinpo : std::string(), true);
+        // Motivo so quando nao foi o usuario e o aviso de cima nao o diz.
+        if (current->finalizationReason && *current->finalizationReason != "user"
+            && current->state == RecordingState::Complete) {
+            add("Motivo", reasonLabel(*current->finalizationReason), false);
+        }
+        // Dois por linha quando os dois cabem em metade da largura.
+        const float half = std::floor((width - m.space[3]) / 2);
+        auto fits = [&](const Entry& e) {
+            return widgets::textWidth(theme::Font::Body, e.label) + widgets::textWidth(theme::Font::Body, e.value)
+                + (e.user ? 3 * m.space[1] : 0) + m.gap <= half;
+        };
+        for (size_t i = 0; i < entries.size(); i++) {
+            const Entry& e = entries[i];
+            if (i + 1 >= entries.size() || !fits(e) || !fits(entries[i + 1])) {
+                pair(e.label, e.value, e.known ? theme::TEXT : theme::TEXT_MUTED, e.user);
+                continue;
+            }
+            Block block;
+            block.kind = Block::Kind::Columns;
+            block.height = body;
+            block.label = e.label;
+            block.value = e.value;
+            block.color = e.known ? theme::TEXT : theme::TEXT_MUTED;
+            block.user = e.user;
+            const Entry& next = entries[++i];
+            block.label2 = next.label;
+            block.value2 = next.value;
+            block.color2 = next.known ? theme::TEXT : theme::TEXT_MUTED;
+            block.user2 = next.user;
+            out.push_back(block);
+        }
+        if (a.comments) {
+            pair("Comentário", "", theme::TEXT, true);
+            std::vector<std::string> lines = kit::wrap(*a.comments, theme::Font::Body, width - m.gap);
+            if (lines.size() > 3) {
+                lines[2] += " " + lines[3];             // text() corta com reticencias
+                lines.resize(3);
+            }
+            for (const std::string& line : lines) {
+                Block more;
+                more.value = line;
+                more.height = body;
+                more.index = 1;
+                out.push_back(more);
+            }
+        }
+        // Linhas justas: o resumo precisa caber com os eventos abaixo.
+        for (Block& block : out) { block.height = widgets::lineHeight(theme::Font::Body); }
+        const EffectiveStation station = effectiveStation(*current, notes ? &*notes : nullptr);
+        if (station.origin == StationOrigin::User) {
+            const std::string original = effectiveStation(*current, nullptr).name;
+            if (!original.empty() && original != station.name) {
+                text("Emissora original: " + original, theme::TEXT_MUTED, theme::Font::Meta);
+            }
+        }
+        return out;
+    }
 
     if (section == Section::Notes) {
         Annotation a = notes.value_or(Annotation());
+        auto optional = [&](const char* label, const Opt<std::string>& value) {
+            pair(label, value.value_or("Adicionar"), value ? theme::TEXT : theme::TEXT_MUTED, value.has_value());
+        };
         optional("Emissora", a.station);
         optional("País", a.country);
         optional("Idioma", a.language);
@@ -354,7 +499,7 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
     }
     if (!loaded->status) {
         text(loaded->status.message, theme::BAD, theme::Font::Body);
-        if (section == Section::Recording) {
+        if (section == Section::File) {
             pair("Arquivo de dados", current->metadataFile, theme::TEXT, false);
             if (!current->audioFile.empty()) { pair("Arquivo de áudio", current->audioFile, theme::TEXT, false); }
             if (current->audioBytes) { pair("Tamanho", formatBytes(*current->audioBytes), theme::TEXT, false); }
@@ -389,18 +534,6 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
         any = any || field.value.has_value();
     }
 
-    if (section == Section::Recording) {
-        const EffectiveStation station = effectiveStation(*current, notes ? &*notes : nullptr);
-        const bool user = station.origin == StationOrigin::User;
-        pair("Emissora", station.name.empty() ? TEXT_UNAVAILABLE : station.name,
-            station.name.empty() ? theme::TEXT_MUTED : theme::TEXT, user);
-        if (user) {
-            const std::string original = effectiveStation(*current, nullptr).name;
-            if (!original.empty() && original != station.name) {
-                text("Original: " + original, theme::TEXT_MUTED, theme::Font::Meta);
-            }
-        }
-    }
     if (section == Section::Rds && !hasRds) {
         text("Sem dados RDS nesta gravação.", theme::TEXT_MUTED, theme::Font::Body);
     }
@@ -408,8 +541,13 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
         text("Localização desativada nesta gravação.", theme::TEXT_MUTED, theme::Font::Body);
     }
 
-    std::string missing;
+    std::string missing, levelUnit;
     for (const DetailField* field : fields) {
+        // A unidade aparece na nota do fim da secao.
+        if (field->key == "signal.level_unit") {
+            levelUnit = field->value.value_or("");
+            continue;
+        }
         const std::string label = field->label + (field->fromStationFile ? " (estação)" : "");
         const Opt<std::string>* mine = nullptr;
         if (notes && field->key == "station.country") { mine = &notes->country; }
@@ -434,7 +572,8 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
         text("Indisponíveis: " + missing, theme::TEXT_MUTED, theme::Font::Meta);
     }
     if (section == Section::Signal && any) {
-        text("Níveis não calibrados: não compare entre receptores.", theme::TEXT_MUTED, theme::Font::Meta);
+        text((levelUnit.empty() ? std::string("Níveis") : "Níveis em " + levelUnit + ",")
+                + " não calibrados: não compare entre receptores.", theme::TEXT_MUTED, theme::Font::Meta);
     }
     return out;
 }
@@ -484,7 +623,14 @@ void DetailsView::drawSwitcher(const Rect& rect, Section section, bool focused) 
     const float cy = rect.y + (rect.h - arrow) / 2;
     kit::triangle({ rect.x + m.space[2], cy, arrow, arrow }, kit::Dir::Left, theme::ACCENT);
     kit::triangle({ rect.x + rect.w - m.space[2] - arrow, cy, arrow, arrow }, kit::Dir::Right, theme::ACCENT);
-    const std::string count = std::to_string((int)section + 1) + "/" + std::to_string((int)Section::Count);
+    // Total e posicao contam so as secoes com dados.
+    int at = 1, total = 0;
+    for (int i = 0; i < (int)Section::Count; i++) {
+        if (empty((Section)i) && i != (int)section) { continue; }
+        total++;
+        at += i < (int)section;
+    }
+    const std::string count = std::to_string(at) + "/" + std::to_string(total);
     const float countWidth = widgets::textWidth(theme::Font::Meta, count);
     const float end = rect.x + rect.w - m.space[2] - arrow - m.gap;
     widgets::text({ end - countWidth, rect.y, countWidth + 1, rect.h }, theme::Font::Meta, theme::TEXT_MUTED, count);
@@ -556,17 +702,30 @@ void DetailsView::drawBody(const Rect& rect, Section section, Cursor& cursor, bo
             widgets::text({ row.x + indent, row.y, row.w - indent, row.h }, block.font, block.color, block.value);
             continue;
         }
-        if (block.kind == Block::Kind::Pair) {
-            const float labelWidth = widgets::text(row, theme::Font::Body, theme::TEXT_MUTED, block.label);
-            const float valueWidth = block.value.empty() ? 0 : widgets::textWidth(theme::Font::Body, block.value);
+        auto drawPair = [&](const Rect& area, const std::string& label, const std::string& value, uint32_t color,
+                            bool user) {
+            const float labelWidth = widgets::text(area, theme::Font::Body, theme::TEXT_MUTED, label);
+            const float room = area.w - labelWidth - m.gap;
+            const float valueWidth = value.empty() ? 0 : std::min(room, widgets::textWidth(theme::Font::Body, value));
             if (valueWidth > 0) {
-                widgets::text(row, theme::Font::Body, block.color, block.value, widgets::Align::Right);
+                widgets::text({ area.x + area.w - room, area.y, room, area.h }, theme::Font::Body, color, value,
+                    widgets::Align::Right);
             }
-            if (block.user) {
-                const float x = valueWidth > 0 ? row.x + row.w - valueWidth - 2 * m.space[1] - m.space[0]
-                                               : row.x + labelWidth + m.space[1];
-                kit::userDot(x, row.y + row.h / 2);
+            if (user) {
+                const float x = valueWidth > 0 ? area.x + area.w - valueWidth - 2 * m.space[1] - m.space[0]
+                                               : area.x + labelWidth + m.space[1];
+                kit::userDot(x, area.y + area.h / 2);
             }
+        };
+        if (block.kind == Block::Kind::Pair) {
+            drawPair(row, block.label, block.value, block.color, block.user);
+            continue;
+        }
+        if (block.kind == Block::Kind::Columns) {
+            const float half = std::floor((row.w - m.space[3]) / 2);
+            drawPair({ row.x, row.y, half, row.h }, block.label, block.value, block.color, block.user);
+            drawPair({ row.x + row.w - half, row.y, half, row.h }, block.label2, block.value2, block.color2,
+                block.user2);
             continue;
         }
         const bool selected = index++ == list.selected;
@@ -625,7 +784,7 @@ public:
         if (route.metadataFile == routed) { return; }
         routed = route.metadataFile;
         view.show(route.metadataFile, 0);
-        section = Section::Recording;
+        section = Section::Summary;
         cursor = {};
     }
 
@@ -641,16 +800,15 @@ public:
     bool handle(const ActionEvent& event) override {
         if (view.handle(event, section, cursor)) { return true; }
         if (event.modified || event.phase == Phase::Release) { return false; }
-        const int count = (int)Section::Count;
         switch (event.action) {
             case Action::Left:
             case Action::SectionPrevious:
-                section = (Section)(((int)section + count - 1) % count);
+                section = view.step(section, -1);
                 cursor = {};
                 return true;
             case Action::Right:
             case Action::SectionNext:
-                section = (Section)(((int)section + 1) % count);
+                section = view.step(section, 1);
                 cursor = {};
                 return true;
             case Action::Previous: move(-1); return true;
@@ -673,7 +831,7 @@ public:
             if (view.activate(section, cursor, part)) {
                 if (!part.empty()) {
                     view.show(part, 0);
-                    section = Section::Recording;
+                    section = Section::Summary;
                     cursor = {};
                 }
             }
@@ -713,7 +871,7 @@ public:
         if (!item->recordingId.empty()) { notes = app.annotations.get(item->recordingId); }
         const EffectiveStation station = effectiveStation(*item, notes ? &*notes : nullptr);
         std::string line = item->mode.value_or("");
-        const std::string when = whenText(*item);
+        const std::string when = section == Section::Summary ? std::string() : whenText(*item);
         if (!when.empty()) { line += (line.empty() ? "" : " · ") + when; }
         widgets::text({ header.x + freq + m.gap, header.y, header.w - freq - m.gap, header.h }, theme::Font::Meta,
             theme::TEXT_MUTED, line, widgets::Align::Right);
@@ -775,15 +933,17 @@ private:
             const bool current = i == (int)section;
             widgets::row(row, current, false);
             if (current) { widgets::fill({ row.x, row.y, m.focusBar, row.h }, theme::ACCENT, m.radiusSm); }
-            widgets::text(kit::inset(row, m.space[3], 0), theme::Font::Body,
-                current ? theme::TEXT : theme::TEXT_MUTED, sectionName((Section)i));
+            // Secoes sem dados ficam apagadas e sao puladas.
+            const uint32_t color = current ? theme::TEXT
+                : view.empty((Section)i) ? theme::WAVE_IDLE : theme::TEXT_MUTED;
+            widgets::text(kit::inset(row, m.space[3], 0), theme::Font::Body, color, sectionName((Section)i));
         }
     }
 
     AppContext& app;
     DetailsView view;
     DetailsView::Cursor cursor;
-    Section section = Section::Recording;
+    Section section = Section::Summary;
     std::string routed;
 };
 

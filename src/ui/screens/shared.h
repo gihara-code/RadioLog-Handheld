@@ -53,7 +53,7 @@ std::string groupKey(const AppContext& app, const RecordingSummary& item);
 
 // Secoes da tela de detalhes, na ordem.
 enum class Section {
-    Recording, Notes, RadioFrequency, Signal, Rds, SdrReceiver, Equipment, Antenna, Location, Events, Session, Count
+    Summary, Notes, RadioFrequency, Signal, Rds, SdrReceiver, Equipment, Antenna, Location, Events, Session, File, Count
 };
 const char* sectionName(Section section);
 
@@ -79,6 +79,9 @@ public:
     // A sobre evento (toca dali) ou parte (devolve o arquivo em openPart).
     bool activate(Section section, const Cursor& cursor, std::string& openPart);
     bool selectable(Section section) const;
+    bool empty(Section section) const;              // nada registrado
+    Section step(Section section, int direction) const; // pula as vazias
+    float contentHeight(float width, Section section) const;
 
     void drawBody(const Rect& rect, Section section, Cursor& cursor, bool focused);
     void drawSwitcher(const Rect& rect, Section section, bool focused); // "< Sinal 4/11 >"
@@ -91,6 +94,7 @@ private:
     struct Block;
     std::vector<Block> build(Section section, float width) const;
     std::string banner(uint32_t& color) const;
+    static theme::Font bannerFont();
 
     AppContext& app;
     std::string jobKey, target, wantedKey;

@@ -350,3 +350,16 @@ TEST_CASE("R1-17: part ausente ou invalida nao vira 1") {
         CHECK(summary.part == 0);
     }
 }
+
+TEST_CASE("fuso aparece como UTC-3 e o CSV guarda os minutos") {
+    auto sidecar = wp1::sidecar("a", 1);
+    sidecar["time"]["utc_offset_minutes"] = -180;
+    const std::string content = sidecar.dump();
+    RecordingSummary s;
+    REQUIRE(parseSummary(content, "a.json", s) == ParseResult::Ok);
+    RecordingDetails d;
+    REQUIRE(parseDetails(content, s, d) == ParseResult::Ok);
+    auto fields = byKey(d);
+    CHECK(fields["time.utc_offset_minutes"].value.value_or("") == "UTC-3");
+    CHECK(fields["time.utc_offset_minutes"].raw.value_or("") == "-180");
+}
