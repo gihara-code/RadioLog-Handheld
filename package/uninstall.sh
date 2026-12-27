@@ -1,19 +1,22 @@
 #!/bin/bash
 # Remove o programa. Anotacoes e ajustes ficam, a menos que se peca --purge.
 # As gravacoes e os CSV exportados nunca sao tocados.
-# Uso: uninstall.sh [--prefix PASTA] [--purge]
+# Uso: uninstall.sh [--prefix PASTA] [--purge [--discard-pending]]
+# --discard-pending esquece uma exclusao pela metade; os arquivos *.rldel ficam
+# na pasta das gravacoes (renomeie, tirando o .rldel, para recupera-los).
 set -euo pipefail
 
 fail() { echo "ERRO: $*" >&2; exit 1; }
 
 main() {
-    local prefix=${RADIOLOG_PREFIX:-/storage/roms/ports} purge=0
+    local prefix=${RADIOLOG_PREFIX:-/storage/roms/ports} purge=0 discard=0
     local data=${RADIOLOG_DATA_DIR:-/storage/.config/radiolog}
     local cache=${RADIOLOG_CACHE_DIR:-/storage/.cache/radiolog}
     while [ $# -gt 0 ]; do
         case $1 in
             --prefix) prefix=${2:?--prefix precisa de uma pasta}; shift 2 ;;
             --purge) purge=1; shift ;;
+            --discard-pending) discard=1; shift ;;
             *) fail "opcao desconhecida: $1" ;;
         esac
     done
@@ -26,8 +29,10 @@ main() {
         done
     fi
     # Um diario pendente e o unico registro de uma exclusao pela metade.
-    if [ $purge = 1 ] && [ -e "$data/delete-journal.json" ]; then
-        fail "ha uma exclusao pendente; abra o RadioLog uma vez antes de usar --purge"
+    if [ $purge = 1 ] && [ $discard = 0 ] && [ -e "$data/delete-journal.json" ]; then
+        echo "Exclusao pendente nestas pastas:" >&2
+        sed -n 's/^ *"folder": "\(.*\)",\{0,1\}$/  \1/p' "$data/delete-journal.json" | sort -u >&2
+        fail "deixe a pasta (cartao) disponivel e abra o RadioLog uma vez; ou use --discard-pending (os arquivos .rldel ficam)"
     fi
 
     rm -rf "$dest" "$dest.new" "$dest.old"

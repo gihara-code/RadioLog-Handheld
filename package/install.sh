@@ -21,6 +21,11 @@ main() {
 
     mkdir -p "$prefix"
     local dest="$prefix/radiolog"
+    # Atualizacao interrompida entre os dois mv: a antiga e a unica copia.
+    if [ ! -e "$dest" ] && [ -f "$dest.old/VERSION" ]; then
+        mv "$dest.old" "$dest"
+        echo "Versao anterior restaurada em $dest"
+    fi
     if [ -e "$dest" ]; then
         [ "$src" -ef "$dest" ] && fail "este ja e o programa instalado; rode o install.sh de um pacote novo"
         [ -f "$dest/VERSION" ] || fail "$dest existe e nao parece ser o RadioLog"
@@ -35,10 +40,16 @@ main() {
 
     # Copia ao lado e troca por rename: uma falha deixa a versao anterior.
     rm -rf "$dest.new" "$dest.old"
-    cp -R "$src" "$dest.new"
-    chmod +x "$dest.new/radiolog" "$dest.new"/*.sh
-    cp "$pkg/RadioLog.sh" "$prefix/RadioLog.sh.new"
-    chmod +x "$prefix/RadioLog.sh.new"
+    copy() {
+        cp -R "$src" "$dest.new" && chmod +x "$dest.new/radiolog" "$dest.new"/*.sh &&
+            cp "$pkg/RadioLog.sh" "$prefix/RadioLog.sh.new" && chmod +x "$prefix/RadioLog.sh.new"
+    }
+    if ! copy; then
+        rm -rf "$dest.new" "$prefix/RadioLog.sh.new"
+        fail "nao foi possivel copiar o programa (cartao cheio?); nada mudou"
+    fi
+    # No cartao antes da troca: uma queda de energia nao deixa o binario truncado.
+    sync
     [ -e "$dest" ] && mv "$dest" "$dest.old"
     if ! mv "$dest.new" "$dest"; then
         [ -e "$dest.old" ] && mv "$dest.old" "$dest"
