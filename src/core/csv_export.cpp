@@ -86,7 +86,22 @@ namespace {
         return out;
     }
 
-    std::string row(const RecordingSummary& item, const json& doc, const std::string& folder, const Opt<Annotation>& note) {
+    // Tudo o que diz onde a escuta foi feita: colunas apagadas em CsvLocation::Omit.
+    const std::initializer_list<const char*> LOCATION_PATHS[] = {
+        { "location", "station_name" }, { "location", "locality" }, { "location", "latitude" },
+        { "location", "longitude" }, { "location", "altitude_m" }, { "location", "maidenhead" },
+        { "manual", "locality" },
+    };
+
+    bool hasLocation(const json& document) {
+        for (const auto& path : LOCATION_PATHS) {
+            if (!text(document, path).empty()) { return true; }
+        }
+        return false;
+    }
+
+    std::string row(const RecordingSummary& item, const json& doc, const std::string& folder, const Opt<Annotation>& note,
+        bool omitLocation = false) {
         std::vector<std::string> f;
         auto add = [&](const std::string& value) { f.push_back(value); };
         auto from = [&](std::initializer_list<const char*> path) { f.push_back(text(doc, path)); };
@@ -132,12 +147,14 @@ namespace {
         for (const char* key : { "application", "version", "sdrpp_version" }) { from({ "software", key }); }
         for (const char* key : { "type", "model", "length_m", "orientation" }) { from({ "antenna", key }); }
         std::string place = text(doc, { "location", "station_name" });
-        add(!place.empty() ? place : text(doc, { "location", "locality" }));
-        for (const char* key : { "latitude", "longitude", "altitude_m", "maidenhead" }) { from({ "location", key }); }
+        add(omitLocation ? std::string() : !place.empty() ? place : text(doc, { "location", "locality" }));
+        for (const char* key : { "latitude", "longitude", "altitude_m", "maidenhead" }) {
+            add(omitLocation ? std::string() : text(doc, { "location", key }));
+        }
         const json* events = lookup(doc, { "events" });
         add(events && events->is_array() ? std::to_string(events->size()) : std::string());
         for (const char* key : { "station", "locality", "operator", "equipment", "antenna", "rating", "sinpo", "tags", "comments" }) {
-            from({ "manual", key });
+            add(omitLocation && std::strcmp(key, "locality") == 0 ? std::string() : text(doc, { "manual", key }));
         }
 
         Annotation a = note.value_or(Annotation());
@@ -179,7 +196,7 @@ namespace {
 
 CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const AnnotationStore& annotations,
     const std::vector<size_t>& items, const std::atomic<bool>& cancel, const std::function<void(int done)>& progress,
-    bool includeDeleted) {
+    bool includeDeleted, CsvLocation location) {
     (void)source;   // le o JSON direto: a coluna usa o valor original, nao o texto da tela
     CsvResult result;
     auto systemFailure = [&](int error) {
@@ -188,6 +205,26 @@ CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const
         result.rows = 0;
         return result;
     };
+
+    // Antes de criar qualquer arquivo, pelo JSON como esta agora no disco.
+    if (location == CsvLocation::Ask) {
+        for (size_t index : items) {
+            if (cancel) {
+                result.status = Status::failure("Exportação cancelada");
+                return result;
+            }
+            if (index >= catalog.items.size()) { continue; }
+            const RecordingSummary& item = catalog.items[index];
+            if ((item.warnings & WarnUnreadable) || !isPlainFileName(item.metadataFile)) { continue; }
+            Opt<std::string> bytes = readFile(joinPath(catalog.folder, item.metadataFile));
+            json parsed;
+            if (bytes && parseJsonTolerant(*bytes, parsed) && parsed.is_object() && hasLocation(parsed)) {
+                result.needsLocationChoice = true;
+                result.status = Status::failure("As gravações têm localização: escolha se ela vai no CSV");
+                return result;
+            }
+        }
+    }
 
     time_t now = time(nullptr);
     struct tm local;
@@ -246,6 +283,14 @@ CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const
                     }
                 }
             }
+            // Passou a ter localizacao depois da conferencia: nunca sem escolha.
+            if (location == CsvLocation::Ask && hasLocation(document)) {
+                abandon();
+                result.needsLocationChoice = true;
+                result.status = Status::failure("As gravações têm localização: escolha se ela vai no CSV");
+                result.rows = 0;
+                return result;
+            }
             // Ja ilegivel na varredura: sai com o que se sabe do arquivo.
             if (item.warnings & WarnUnreadable) { document = json::object(); }
             else if (!readable) {
@@ -255,7 +300,7 @@ CsvResult exportCsv(const CatalogSnapshot& catalog, const Catalog& source, const
             }
             Opt<Annotation> note;
             if (!item.recordingId.empty()) { note = annotations.get(item.recordingId); }
-            ok = writeAll(fd, row(item, document, catalog.folder, note));
+            ok = writeAll(fd, row(item, document, catalog.folder, note, location == CsvLocation::Omit));
             if (ok) { ++result.rows; }
         }
         if (progress) { progress(++done); }

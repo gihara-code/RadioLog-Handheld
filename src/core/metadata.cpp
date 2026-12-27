@@ -163,7 +163,6 @@ namespace {
         { S::Signal, "signal.snr_min", "SNR mínimo", Kind::Number, 1, "@snr" },
         { S::Signal, "signal.snr_max", "SNR máximo", Kind::Number, 1, "@snr" },
         { S::Signal, "signal.snr_mean", "SNR médio", Kind::Number, 1, "@snr" },
-        { S::Signal, "signal.snr_unit", "Unidade de SNR", Kind::Text, 0, "" },
         { S::Signal, "signal.snr_source", "Origem do SNR", Kind::Text, 0, "" },
         { S::Signal, "signal.samples", "Medições", Kind::Number, 0, "" },
         { S::Signal, "signal.signal_losses", "Perdas de sinal", Kind::Number, 0, "" },

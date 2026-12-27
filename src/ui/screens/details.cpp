@@ -385,14 +385,15 @@ std::vector<DetailsView::Block> DetailsView::build(Section section, float width)
                 + (current->state == RecordingState::Active ? "+" : "") : std::string(), false);
         add("SNR médio", measured("signal.snr_mean"), false);
         add("SNR mínimo", measured("signal.snr_min"), false);
-        add("Avaliação", a.rating ? std::to_string(*a.rating) + " de 5" : std::string(), true);
+        // Campos do usuario so aparecem preenchidos: "Não informado" e do SDR++.
+        if (a.rating) { add("Avaliação", std::to_string(*a.rating) + " de 5", true); }
         std::string sinpo;
         bool any = false;
         for (const Opt<int>& digit : a.sinpo) {
             sinpo += digit ? std::to_string(*digit) : "–";
             any = any || digit.has_value();
         }
-        add("SINPO", any ? sinpo : std::string(), true);
+        if (any) { add("SINPO", sinpo, true); }
         // Motivo so quando nao foi o usuario e o aviso de cima nao o diz.
         if (current->finalizationReason && *current->finalizationReason != "user"
             && current->state == RecordingState::Complete) {

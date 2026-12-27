@@ -206,14 +206,16 @@ private:
         const bool active = app.view->activeRecordingPresent || !app.view->complete;
         AppContext* context = &app;
         std::shared_ptr<State> shared = state;
+        // O plano e do trabalho; State so e tocado na thread principal (draw o le).
+        auto planned = std::make_shared<DeletePlan>();
         kit::postUrgent(app, "delete-plan", false,
-            [context, shared, copy, folder, recover, active](const std::atomic<bool>& cancel) {
+            [context, planned, copy, folder, recover, active](const std::atomic<bool>& cancel) {
                 if (recover) { (void)context->deletion.recover(folder, active); }
-                const DeletePlan plan = context->deletion.plan(folder, copy, &cancel);
-                shared->plan = plan; // lido pela UI so depois, em done
+                *planned = context->deletion.plan(folder, copy, &cancel);
             },
-            [context, shared] {
+            [context, shared, planned] {
                 if (!shared->open) { return; }
+                shared->plan = *planned;
                 shared->flow.planned(shared->plan.allowed());
                 if (!shared->plan.allowed()) { shared->result.message = shared->plan.blockMessage; }
                 context->requestRedraw();

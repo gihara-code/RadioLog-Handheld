@@ -225,6 +225,7 @@ public:
             "Não altera as gravações (exceto ao excluir) e não usa a rede.",
             "",
             "Componentes e licenças",
+            "RadioLog Handheld: GPL-3.0 (sem garantia)",
             "SDL2: zlib",
             "Dear ImGui: MIT",
             "nlohmann/json: MIT",
@@ -233,7 +234,7 @@ public:
             "stb_image_write: domínio público ou MIT",
             "Roboto Medium: Apache 2.0",
             "",
-            "Os textos completos acompanham o pacote.",
+            "Os textos completos e o código-fonte acompanham o pacote (pastas radiolog/licenses e radiolog/source).",
         };
         const theme::Metrics& m = kit::metrics();
         const Rect inner = kit::sheet(area, "Sobre e licenças");

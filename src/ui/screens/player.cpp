@@ -777,6 +777,7 @@ private:
             widgets::text({ r.x, r.y, r.w * 0.3f, r.h }, theme::Font::Meta, theme::TEXT_MUTED, label);
             widgets::text({ r.x + r.w * 0.3f, r.y, r.w * 0.7f, r.h }, theme::Font::Meta, theme::TEXT, value);
         };
+        row("Avaliação", notes->rating ? std::to_string(*notes->rating) + " de 5" : std::string());
         row("Emissora", notes->station.value_or(""));
         const std::string country = notes->country.value_or(""), language = notes->language.value_or("");
         row(country.empty() ? "Idioma" : language.empty() ? "País" : "Origem",

@@ -30,7 +30,7 @@ screens=(
     "filtros|2:filter;"
     "sessoes|2:alternate;"
     "menu|2:menu;"
-    "configuracoes|2:menu;2.4:up;2.8:up;3.2:up;3.6:confirm;"
+    "configuracoes|2:menu;2.4:up;2.8:up;3.2:confirm;"
 )
 fail=0
 for size in 640x480 1280x720 1920x1080; do

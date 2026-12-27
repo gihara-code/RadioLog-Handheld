@@ -201,3 +201,50 @@ TEST_CASE("R1-18 e R1-09: colunas do arquivo da estacao e anotacoes de excluidas
     CHECK(column(rows, 2, "user_station") == "Antiga");
     CHECK(column(rows, 2, "deleted_utc") == "1970-01-01T00:00:01.000Z");
 }
+
+TEST_CASE("R3-01: localizacao so sai no CSV depois de escolhida") {
+    Setup s;
+    s.catalog.items.push_back(wp2::record(s.dir.path, "um", "id1"));
+    s.catalog.items.push_back(wp2::record(s.dir.path, "dois", "id2"));
+    json doc = json::parse(wp2::read(s.dir.file("dois.json")));
+    doc["location"] = { { "station_name", "Local sintetico" }, { "latitude", 0.0 }, { "longitude", 0.0 },
+        { "altitude_m", 10 }, { "maidenhead", "JJ00aa" } };
+    doc["manual"] = { { "locality", "Localidade sintetica" }, { "operator", "Fulano" } };
+    wp2::write(s.dir.file("dois.json"), doc.dump());
+
+    // Sem escolha: pede e nao cria nada.
+    const auto before = wp2::snapshot(s.dir.path);
+    CsvResult ask = s.run({ 0, 1 });
+    CHECK(ask.needsLocationChoice);
+    CHECK_FALSE(ask.status.ok);
+    CHECK(ask.fileName.empty());
+    CHECK(ask.rows == 0);
+    CHECK(wp2::snapshot(s.dir.path) == before);
+
+    // Itens sem localizacao seguem direto.
+    CsvResult plain = s.run({ 0 });
+    CHECK(plain.status.ok);
+    CHECK_FALSE(plain.needsLocationChoice);
+    CHECK(plain.rows == 1);
+
+    CsvResult omit = exportCsv(s.catalog, s.source, s.notes, { 1 }, s.cancel, {}, false, CsvLocation::Omit);
+    REQUIRE(omit.status.ok);
+    const std::string text = wp2::read(s.dir.file(omit.fileName));
+    CHECK(text.find("sintetic") == std::string::npos);
+    CHECK(text.find("JJ00aa") == std::string::npos);
+    auto rows = parseCsv(text);
+    REQUIRE(rows.size() == 2);
+    for (const char* name : { "location_name", "latitude", "longitude", "altitude_m", "maidenhead",
+             "station_file_locality" }) {
+        CHECK(column(rows, 1, name) == "");
+    }
+    CHECK(column(rows, 1, "station_file_operator") == "Fulano");
+
+    CsvResult include = exportCsv(s.catalog, s.source, s.notes, { 1 }, s.cancel, {}, false, CsvLocation::Include);
+    REQUIRE(include.status.ok);
+    rows = parseCsv(wp2::read(s.dir.file(include.fileName)));
+    CHECK(column(rows, 1, "location_name") == "Local sintetico");
+    CHECK(column(rows, 1, "latitude") == "0.0");
+    CHECK(column(rows, 1, "maidenhead") == "JJ00aa");
+    CHECK(column(rows, 1, "station_file_locality") == "Localidade sintetica");
+}

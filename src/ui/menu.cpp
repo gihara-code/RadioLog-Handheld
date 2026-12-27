@@ -69,25 +69,35 @@ std::vector<HelpLine> helpFor(ScreenId screen) {
     return lines;
 }
 
-void startExport(AppContext& app, std::vector<size_t> items, bool includeDeleted) {
+std::unique_ptr<IScreen> createLocationChoice(AppContext& app, std::vector<size_t> items, bool includeDeleted);
+
+void startExport(AppContext& app, std::vector<size_t> items, bool includeDeleted,
+    CsvLocation location = CsvLocation::Ask) {
     struct Job {
         CatalogPtr view;
         std::vector<size_t> items;
         CsvResult result;
         bool includeDeleted = false;
+        CsvLocation location = CsvLocation::Ask;
     };
     auto job = std::make_shared<Job>();
     job->view = app.view;
     job->items = std::move(items);
     job->includeDeleted = includeDeleted;
+    job->location = location;
     app.toast("Exportando…", Tone::Ok);
     AppContext* context = &app;
     kit::postUrgent(app, "csv", false,
         [context, job](const std::atomic<bool>& cancel) {
-            job->result = exportCsv(*job->view, context->catalog, context->annotations, job->items, cancel, {}, job->includeDeleted);
+            job->result = exportCsv(*job->view, context->catalog, context->annotations, job->items, cancel, {},
+                job->includeDeleted, job->location);
         },
         [context, job] {
             const CsvResult& result = job->result;
+            if (result.needsLocationChoice) {
+                context->openOverlay(createLocationChoice(*context, job->items, job->includeDeleted));
+                return;
+            }
             if (!result.status) {
                 context->toast(result.status.message, Tone::Error);
                 return;
@@ -96,6 +106,60 @@ void startExport(AppContext& app, std::vector<size_t> items, bool includeDeleted
             if (result.skipped) { text = std::to_string(result.skipped) + " de fora \xC2\xB7 " + text; }
             context->toast(text, Tone::Ok);
         });
+}
+
+// Aviso antes de criar o arquivo quando alguma gravacao tem localizacao.
+class LocationChoice : public ShellScreen {
+public:
+    LocationChoice(AppContext& app, std::vector<size_t> items, bool includeDeleted)
+        : app(app), view(app.view), items(std::move(items)), includeDeleted(includeDeleted) {}
+
+    bool usesSheet() const override { return true; }
+    bool hidesToast() const override { return true; }     // o "Exportando…" fica para tras
+    void enter(const Route&) override {}
+
+    bool handle(const ActionEvent& event) override {
+        if (list.handle(event, 2, 2)) { return true; }
+        if (event.phase != Phase::Press || event.modified) { return true; }
+        if (event.action == Action::Back || event.action == Action::Menu) { app.closeOverlay(); }
+        else if (event.action == Action::Confirm) {
+            const CsvLocation choice = list.selected == 1 ? CsvLocation::Include : CsvLocation::Omit;
+            app.closeOverlay();
+            // Os indices valem so para o catalogo em que foram escolhidos.
+            if (view != app.view) { app.toast("A biblioteca mudou; exporte de novo", Tone::Warn); }
+            else { startExport(app, items, includeDeleted, choice); }
+        }
+        return true;
+    }
+
+    void draw(const Rect& area, bool) override {
+        const theme::Metrics& m = kit::metrics();
+        Rect inner = kit::sheet(area, "Há localização no CSV");
+        const float step = m.rowMenu + m.space[0];
+        widgets::menuRow({ inner.x, inner.y, inner.w, m.rowMenu }, "Exportar sem coordenadas", "",
+            list.selected == 0, false, false);
+        widgets::menuRow({ inner.x, inner.y + step, inner.w, m.rowMenu }, "Exportar com coordenadas", "",
+            list.selected == 1, false, false);
+        const Rect note = kit::takeBottom(inner, 4 * widgets::lineHeight(theme::Font::Meta) + m.space[1]);
+        kit::paragraph(note, theme::Font::Meta, theme::TEXT_MUTED,
+            "Gravações registram onde foram recebidas. Sem coordenadas também ficam de fora o nome do local e a localidade.",
+            4);
+    }
+
+    std::vector<Hint> hints() const override {
+        return { { Action::Confirm, "Exportar" }, { Action::Back, "Cancelar" } };
+    }
+
+private:
+    AppContext& app;
+    const CatalogPtr view;
+    const std::vector<size_t> items;
+    const bool includeDeleted;
+    widgets::ListState list;
+};
+
+std::unique_ptr<IScreen> createLocationChoice(AppContext& app, std::vector<size_t> items, bool includeDeleted) {
+    return std::make_unique<LocationChoice>(app, std::move(items), includeDeleted);
 }
 
 class MainMenu : public ShellScreen {
@@ -175,7 +239,7 @@ public:
         widgets::scrollbar(inner, list.first, visible, entries.size());
         if (note.h > 0) {
             const std::string text = mode == Mode::Export
-                ? "O arquivo fica na pasta das gravações. Coordenadas entram se a localização estava ligada no SDR++."
+                ? "O arquivo fica na pasta das gravações. Se houver localização, o app pergunta antes."
                 : entries[list.selected].reason;
             kit::paragraph(note, theme::Font::Meta, theme::TEXT_MUTED, text, mode == Mode::Export ? 3 : 2);
         }
