@@ -1,8 +1,9 @@
 {
   "audio/cbr_25s.mp3": {
     "channels": 1,
-    "frames": 1200000,
-    "note": "CBR com quadro Info; pontos de salto a cada 10 s",
+    "frames": 552960,
+    "note": "CBR MPEG-2 22050 Hz sem quadro Info; pontos de salto a cada 10 s",
+    "rate": 22050,
     "sha256": "7191f2760b448d6c11ac408ff6932dfc0700331df715dc8f080c341c6895d537"
   },
   "audio/cbr_stereo.mp3": {

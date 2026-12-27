@@ -378,7 +378,8 @@ def make_audio(items):
     add("tres_canais.wav", wav(tones(0.1, 48000, 3), 48000, 3), "mais de 2 canais: abrir falha", opens=False)
 
     long_mp3 = mp3(tones(25, 48000, 1), 48000, 1, kbps=32)
-    add("cbr_25s.mp3", long_mp3, "CBR com quadro Info; pontos de salto a cada 10 s", frames=1200000, channels=1)
+    add("cbr_25s.mp3", long_mp3, "CBR MPEG-2 22050 Hz sem quadro Info; pontos de salto a cada 10 s",
+        frames=552960, rate=22050, channels=1)
     add("cbr_stereo.mp3", mp3(stereo, 48000, 2, kbps=128), "CBR estereo 128 kbps", frames=144000, channels=2)
     add("vbr_25s.mp3", mp3(tones(25, 48000, 1), 48000, 1, vbr=True), "VBR: salto por varredura", frames=1200000)
     add("mp3_cortado.mp3", long_mp3[:len(long_mp3) // 2 + 17], "cortado no meio de um quadro", approx_seconds=12.5)
