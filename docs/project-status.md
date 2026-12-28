@@ -1,5 +1,8 @@
 # Estado do projeto
 
+## Versão 0.1.2 (2026-12-27)
+X55: A/B e X/Y seguiam a posição do DualSense virtual, não as letras impressas (relatado no aparelho). Corrigido em `platform/sdl_platform.cpp`. Host 22/22, ASan+UBSan 22/22.
+
 ## Versão 0.1.1 (2026-12-27)
 Detecção automática da pasta de gravações do SDR++. Host 22/22, ASan+UBSan 22/22, cross aarch64 aprovado. Instalada no RG35XX H e no X55; nos dois a pasta foi detectada (`device-testing.md`).
 

@@ -1,4 +1,5 @@
 #include "platform/platform.h"
+#include "platform/input.h"
 #include "platform/input_script.h"
 #include "platform/sdl_sink.h"
 
@@ -83,7 +84,16 @@ bool isGamepadNode(int fd) {
     return has(BTN_DPAD_UP);
 }
 
-Button controllerButton(int id) {
+Button controllerButton(int id, bool swapFaces) {
+    if (swapFaces) {
+        switch (id) {
+            case SDL_CONTROLLER_BUTTON_A: return Button::B;
+            case SDL_CONTROLLER_BUTTON_B: return Button::A;
+            case SDL_CONTROLLER_BUTTON_X: return Button::Y;
+            case SDL_CONTROLLER_BUTTON_Y: return Button::X;
+            default: break;
+        }
+    }
     switch (id) {
         case SDL_CONTROLLER_BUTTON_A: return Button::A;
         case SDL_CONTROLLER_BUTTON_B: return Button::B;
@@ -141,6 +151,7 @@ void setButton(ButtonSet& set, Button b, bool down) {
 struct Pad {
     SDL_GameController* controller = nullptr;
     SDL_Joystick* joystick = nullptr;
+    bool swapFaces = false;     // ver facesByPosition (platform/input.h)
     ButtonSet buttons, hat;
     float axes[4] = {};
 };
@@ -414,7 +425,7 @@ private:
                 continue;
             }
             for (int i = 0; i < SDL_CONTROLLER_BUTTON_MAX; i++) {
-                setButton(pad.buttons, controllerButton(i),
+                setButton(pad.buttons, controllerButton(i, pad.swapFaces),
                     SDL_GameControllerGetButton(pad.controller, (SDL_GameControllerButton)i));
             }
         }
@@ -434,13 +445,14 @@ private:
         if (SDL_IsGameController(index)) {
             pad.controller = SDL_GameControllerOpen(index);
             if (!pad.controller) { return; }
+            pad.swapFaces = facesByPosition(detectProfile(deviceTree()), SDL_JoystickGetDeviceVendor(index));
         }
         else {
             pad.joystick = SDL_JoystickOpen(index);
             if (!pad.joystick) { return; }
         }
-        std::fprintf(stderr, "controle: %s (%s)\n", SDL_JoystickNameForIndex(index),
-            pad.controller ? "GameController" : "joystick");
+        std::fprintf(stderr, "controle: %s (%s%s)\n", SDL_JoystickNameForIndex(index),
+            pad.controller ? "GameController" : "joystick", pad.swapFaces ? ", letras pela posicao" : "");
         pads[id] = pad;
     }
 
@@ -505,7 +517,7 @@ private:
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP:
                 if (Pad* pad = findPad(event.cbutton.which, true)) {
-                    setButton(pad->buttons, controllerButton(event.cbutton.button),
+                    setButton(pad->buttons, controllerButton(event.cbutton.button, pad->swapFaces),
                         event.type == SDL_CONTROLLERBUTTONDOWN);
                     apply();
                 }

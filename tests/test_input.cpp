@@ -243,3 +243,10 @@ TEST_CASE("zona morta e gatilho") {
     CHECK(triggerDown(0.4f, true));
     CHECK(!triggerDown(0.1f, true));
 }
+
+TEST_CASE("x55: so o controle virtual Sony tem as letras pela posicao") {
+    CHECK(facesByPosition("x55", 0x054c));
+    CHECK_FALSE(facesByPosition("x55", 0x0000));
+    CHECK_FALSE(facesByPosition("rg35xxh", 0x054c));
+    CHECK_FALSE(facesByPosition("", 0x054c));
+}

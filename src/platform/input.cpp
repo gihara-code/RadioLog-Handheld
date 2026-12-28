@@ -96,6 +96,10 @@ std::string detectProfile(const std::string& deviceTree) {
     return "";
 }
 
+bool facesByPosition(const std::string& detected, int vendor) {
+    return detected == "x55" && vendor == 0x054c;
+}
+
 const DeviceProfile& effectiveProfile(const ControlConfig& config, const std::string& detected) {
     bool automatic = config.profile == "auto" || config.profile == "custom";
     const std::string& id = automatic && !detected.empty() ? detected : config.profile;

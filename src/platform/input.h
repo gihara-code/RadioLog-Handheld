@@ -57,6 +57,9 @@ struct DeviceProfile {
 const std::vector<DeviceProfile>& deviceProfiles();
 // Texto de /proc/device-tree/model + compatible; "" se desconhecido.
 std::string detectProfile(const std::string& deviceTree);
+// No X55 o InputPlumber mostra os botoes do aparelho como um DualSense (vendor
+// Sony), que informa a posicao: o A do SDL e o botao impresso B. Falso nos demais.
+bool facesByPosition(const std::string& detected, int vendor);
 const DeviceProfile& effectiveProfile(const ControlConfig& config, const std::string& detected);
 
 // button e o botao apertado no aparelho (mesmo espaco de buttonFor, antes das

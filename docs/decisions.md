@@ -114,3 +114,6 @@ Pausado ou no fim, o `Player` fecha o dispositivo após 2 s e reabre ao tocar. A
 
 ## Pasta automática (0.1.1)
 Na partida, `core/sdrpp_folder` lê `handheldRecording.directory` de `ports/sdrpp*/conf/config.json`, sem escrever. Com várias instalações vale o `config.json` mais recente; sem a chave, o padrão do SDR++. A escolha à mão (`folder_auto: false`) desliga a detecção. Ajustes da 0.1.0 com pasta diferente do padrão contam como escolha à mão. Uma pasta por vez.
+
+## Botões do X55 (0.1.2)
+O InputPlumber expõe os botões do X55 como DualSense (vendor 054c), que o SDL informa por posição; as letras impressas são as da Nintendo. Com o perfil detectado "x55" e controle Sony, a plataforma troca A/B e X/Y na leitura; os ajustes "Trocar A e B" e "Trocar X e Y" continuam em "Não". Efeito colateral: um DualSense externo ligado ao X55 também é lido trocado.
