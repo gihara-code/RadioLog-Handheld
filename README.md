@@ -30,4 +30,4 @@ Um único binário AArch64 (ARMv8.0-A, glibc 2.28 ou mais nova).
 
 ## Licença
 
-GPL-3.0, como o SDR++ (arquivo [LICENSE](LICENSE)). Código de terceiros e licenças: [third_party/VERSIONS.md](third_party/VERSIONS.md). O pacote leva os textos em `radiolog/licenses/` e o código-fonte correspondente em `radiolog/source/`. O repositório ainda não foi publicado.
+GPL-3.0, como o SDR++ (arquivo [LICENSE](LICENSE)). Código de terceiros e licenças: [third_party/VERSIONS.md](third_party/VERSIONS.md). O pacote leva os textos em `radiolog/licenses/` e o código-fonte correspondente em `radiolog/source/`. Os pacotes prontos estão nas [Releases](https://github.com/gihara-code/RadioLog-Handheld/releases).

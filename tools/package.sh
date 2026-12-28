@@ -46,8 +46,8 @@ SDL2, OpenGL ES e glibc sao os do sistema e nao acompanham o pacote.
 Codigo-fonte correspondente a este binario (GPL-3.0, secao 6):
   radiolog/source/radiolog-VERSAO-src.tar.gz, dentro deste pacote e da
   pasta instalada no aparelho. Compilacao: docs/build.md do arquivo.
-O projeto ainda nao foi publicado: nao ha endereco na internet. Quem
-repassar o binario deve repassar tambem este pacote com o fonte.
+O fonte tambem esta em https://github.com/gihara-code/RadioLog-Handheld.
+Quem repassar o binario deve repassar tambem o fonte correspondente.
 NOTICE
 
 epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}
